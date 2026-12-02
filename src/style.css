@@ -8,6 +8,15 @@
 .mapper-preview{padding:18px;border:1px solid #eeedf4;border-radius:13px;background:#fff;margin:0 0 18px}.mapper-preview>b{display:block;font:800 13px Manrope,sans-serif;color:#38364e;margin-bottom:12px}.mapper-preview .table-scroll{border:1px solid #f0eff5;border-radius:9px}.mapper-preview table{min-width:620px}.mapper-preview th{background:#faf9fd;padding:12px;font-size:10px}.mapper-preview td{padding:12px;font-size:11px}.mapper-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:4px}.mapper-actions .primary-button,.mapper-actions .secondary-button{min-height:42px;padding-left:18px;padding-right:18px}.csv-mapper .icon-button{width:36px;height:36px;display:grid;place-items:center;font-size:17px}
 @media(max-width:900px){.mapper-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.csv-mapper{padding:16px;margin:14px 0;border-radius:14px}.csv-mapper-head h3{font-size:17px}.mapper-grid,.payee-category-list{grid-template-columns:1fr}.payee-category-row select{width:48%}.mapper-actions{flex-direction:column-reverse}.mapper-actions button{width:100%;min-height:44px}}
 
+/* Search field for bulk uncategorized-description review */
+.other-mapping-search{display:flex;align-items:center;gap:10px;width:100%;min-width:0;min-height:48px;margin:0 0 14px;padding:0 13px;border:1px solid #dfe6ef;border-radius:11px;background:#fbfcfe;color:#7b8da0}
+.other-mapping-search:focus-within{border-color:#8aa9c4;background:#fff;box-shadow:0 0 0 3px rgba(49,95,134,.09)}
+.other-mapping-search input{flex:1 1 auto;width:100%;min-width:0;height:44px;padding:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent;color:#263d53;font:inherit;font-size:13px}
+.other-mapping-search input::placeholder{color:#9aa8b7}
+.other-mapping-search>button{flex:0 0 auto;min-height:30px;padding:0 9px;border:1px solid #e1e7ef;border-radius:7px;background:#fff;color:#536b83;font-size:11px}
+.other-mapping-search>span{flex:0 0 auto;color:#7d8da0;font-size:11px;white-space:nowrap}
+@media(max-width:640px){.other-mapping-search{gap:8px;padding:0 10px}.other-mapping-search>span{font-size:10px}}
+ 
 /* Responsive uncategorized transaction review */
 .review-other-panel{width:100%;min-width:0;overflow:hidden;padding:clamp(14px,2.2vw,26px)}
 .review-other-panel .panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
@@ -1404,14 +1413,11 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 .minimal-transactions-grid .ag-row-hover{background:#fafbff}
 .minimal-transactions-grid .ag-cell{display:flex;align-items:center}
 .minimal-transactions-grid .ag-paging-panel{display:none}
-.transaction-row-menu{position:relative}
-.transaction-row-menu summary{display:grid;width:34px;height:34px;place-items:center;border:1px solid transparent;border-radius:9px;color:#657b91;font-size:17px;font-weight:800;letter-spacing:1px;list-style:none;cursor:pointer}
-.transaction-row-menu summary::-webkit-details-marker{display:none}
-.transaction-row-menu[open] summary,.transaction-row-menu summary:hover{border-color:#e2e8f0;background:#f7f9fc}
-.transaction-row-menu-popover{position:absolute;z-index:60;top:35px;right:0;display:grid;width:165px;gap:3px;padding:6px;border:1px solid #e4eaf1;border-radius:10px;background:#fff;box-shadow:0 12px 30px rgba(26,47,67,.16)}
-.transaction-row-menu-popover button{padding:9px 10px;border:0;border-radius:7px;background:#fff;color:#425a70;text-align:left;font-size:12px}
-.transaction-row-menu-popover button:hover{background:#f5f7fa}
-.transaction-row-menu-popover .danger-text{color:#d14b4b}
+.grid-row-actions{display:flex;align-items:center;justify-content:flex-start;gap:5px;width:100%;padding:0 4px}
+.grid-row-action{border:1px solid #e7eaf0;border-radius:7px;background:#fff;color:#52677d;padding:6px 8px;font:600 10px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
+.grid-row-action:hover{border-color:#c9c3f6;background:#f7f5ff;color:#6256bd}
+.grid-row-action.danger{color:#bd5555}
+.grid-row-action.danger:hover{border-color:#f1caca;background:#fff7f7;color:#b83e3e}
 .minimal-transactions-footer{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:15px;padding:15px 16px;border:1px solid #ecebfb;border-radius:12px;background:linear-gradient(100deg,#f8f8ff,#f3f2ff);color:#566d86;font-size:11px}
 .minimal-summary-values{display:flex;align-items:center;gap:20px}
 .minimal-summary-values>span{display:flex;align-items:center;gap:8px;white-space:nowrap;color:#60748a}
@@ -1468,3 +1474,17 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 .minimal-table-toolbar .column-picker-wrap{position:relative;z-index:60}
 .minimal-table-toolbar .column-picker-backdrop{z-index:1}
 .minimal-table-toolbar .column-picker-menu{z-index:2}
+
+
+/* Import guidance: replace the empty upload canvas with a clear, reassuring workflow. */
+.import-guide{margin-top:18px;padding:28px 30px;display:grid;grid-template-columns:minmax(220px,1fr) minmax(380px,1.2fr);gap:24px 36px;align-items:center;background:linear-gradient(135deg,#fff 0%,#f8fbff 100%);border:1px solid #e3ebf4;border-radius:16px}
+.import-guide-copy h3{margin:8px 0;font-size:21px;letter-spacing:-.025em;color:#17324d}
+.import-guide-copy p{max-width:440px;margin:0;color:#64748b;line-height:1.65;font-size:13px}
+.import-guide-steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.import-guide-steps li{display:flex;align-items:center;gap:12px}
+.import-guide-steps li>span{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border-radius:50%;background:#eaf2fb;color:#285d89;font-weight:700;font-size:13px}
+.import-guide-steps b,.import-guide-steps small{display:block}
+.import-guide-steps b{font-size:13px;color:#233b53}
+.import-guide-steps small{margin-top:3px;font-size:12px;color:#718096;line-height:1.45}
+.import-guide-note{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding-top:14px;border-top:1px solid #e7edf4;color:#55718b;font-size:12px}
+@media(max-width:760px){.import-guide{grid-template-columns:1fr;padding:20px;gap:20px}.import-guide-copy h3{font-size:19px}.import-guide-note{grid-column:auto}}
