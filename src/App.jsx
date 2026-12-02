@@ -222,7 +222,9 @@ export default function App() {
     try {
       // /api/data already validates the session and returns the user, so a
       // separate /api/me request only adds another sequential network round trip.
+      const requestStarted=performance.now();
       const res = await fetch('/api/data',{cache:'no-store'});
+      const responseReceived=performance.now();
       if (res.status===401) {
         setUser(null);
         setData(initial);
@@ -235,10 +237,24 @@ export default function App() {
         throw new Error([problem.error || 'Could not load your private data.', detail].filter(Boolean).join(' — '));
       }
       const json = await res.json();
+      const parsedAt=performance.now();
       const freshData={...initial,...json.data,transactions:Array.isArray(json.data?.transactions)?json.data.transactions:[],rules:json.data?.rules||{},categoryMappings:Array.isArray(json.data?.categoryMappings)?json.data.categoryMappings:[]};
       setData(freshData);
       setUser(json.user||null);
-      localStorage.setItem('spendwise-cache',JSON.stringify(freshData));
+      const cacheText=JSON.stringify(freshData);
+      localStorage.setItem('spendwise-cache',cacheText);
+      // Lightweight diagnostics: timings and sizes only; never log transaction contents.
+      const metrics={
+        apiMs:Math.round(responseReceived-requestStarted),
+        parseMs:Math.round(parsedAt-responseReceived),
+        totalMs:Math.round(parsedAt-requestStarted),
+        payloadKB:Math.round((Number(res.headers.get('content-length'))||new Blob([JSON.stringify(json)]).size)/1024*10)/10,
+        cacheKB:Math.round(cacheText.length/1024*10)/10,
+        transactions:freshData.transactions.length,
+        timestamp:new Date().toISOString()
+      };
+      try{localStorage.setItem('spendwise-performance',JSON.stringify(metrics));}catch{}
+      if(import.meta.env.DEV||new URLSearchParams(location.search).has('debugPerf'))console.info('[Spendwise performance]',metrics);
     } catch(e) { setError(e.message); }
     finally { setSyncing(false); }
   }
