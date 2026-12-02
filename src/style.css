@@ -1635,3 +1635,10 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
  .classic-transactions-grid{overflow-x:auto}
  .classic-transactions-grid .ag-root-wrapper{min-width:720px}
 }
+
+.transaction-empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:290px;margin:18px 0 4px;padding:44px 24px;text-align:center;border:1px dashed #d9e3ef;border-radius:18px;background:linear-gradient(180deg,#fbfcff 0%,#f6f8fc 100%)}
+.transaction-empty-icon{display:grid;place-items:center;width:64px;height:64px;margin-bottom:18px;border-radius:20px;background:#eaf1f8;color:#35658d}
+.transaction-empty-state>.eyebrow{margin:0 0 8px;color:#8293a8;font-size:10px;font-weight:800;letter-spacing:.12em}
+.transaction-empty-state h3{margin:0;color:#24384e;font-size:21px;font-weight:750}
+.transaction-empty-state p{max-width:430px;margin:9px 0 20px;color:#78899e;font-size:13px;line-height:1.65}
+.transaction-empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
