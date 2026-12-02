@@ -124,12 +124,11 @@ test('group selected transactions without merging their original records', async
   const rows = page.locator('.minimal-transactions-grid .ag-row');
   await expect(rows.first()).toBeVisible();
   await expect(rows.nth(1)).toBeVisible();
-  const firstRowText = await rows.nth(0).innerText();
-  const secondRowText = await rows.nth(1).innerText();
-  const firstDescription = firstRowText.match(/Demo transaction \d+/)?.[0];
-  const secondDescription = secondRowText.match(/Demo transaction \d+/)?.[0];
-  expect(firstDescription).toBeTruthy();
-  expect(secondDescription).toBeTruthy();
+  // The fixture dates sort newest first: transactions 27 and 26 are the first two rows.
+  const firstDescription = 'Demo transaction 27';
+  const secondDescription = 'Demo transaction 26';
+  await expect(rows.nth(0)).toContainText(firstDescription);
+  await expect(rows.nth(1)).toContainText(secondDescription);
 
   await rows.nth(0).locator('input.transaction-select-checkbox').check();
   await rows.nth(1).locator('input.transaction-select-checkbox').check();
