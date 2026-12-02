@@ -1675,3 +1675,10 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 .collapsible-section-actions{display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto}
 .transaction-collapsible-data .collapsible-section-heading-row{flex-wrap:wrap}
 @media(max-width:700px){.collapsible-section-heading-row{align-items:flex-start;flex-direction:column;padding:0 12px 12px}.collapsible-section-heading-row>.collapsible-section-heading{width:100%}.collapsible-section-actions{width:100%;padding-left:0}.transaction-view-switch{flex-wrap:wrap}}
+
+
+/* Keep the Filters collapsible card as the only container; controls sit directly inside it. */
+.transactions-page-panel .transaction-filter-section{margin:0;padding:0;border:0;border-radius:0;background:transparent}
+.transactions-page-panel .minimal-transaction-filters{padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.transactions-page-panel .collapsible-section-content{padding:0 20px 20px}
+@media(max-width:650px){.transactions-page-panel .collapsible-section-content{padding:0 12px 14px}}
