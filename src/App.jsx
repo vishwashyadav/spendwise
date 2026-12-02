@@ -286,7 +286,7 @@ export default function App() {
       const exists=categoryMappings.some(m=>m.active!==false&&m.matchText?.toLowerCase()===payee.toLowerCase()&&m.category===category);
       if(!exists)categoryMappings.push({id:crypto.randomUUID(),matchText:payee,category,subcategory:selected.find(t=>t.payee===payee)?.subcategory||'',effectiveFrom:dates.slice().sort()[0],effectiveTo:'',createdAt:new Date().toISOString()});
     });
-    const transactions=recategorizeTransactions([...selected.map(({duplicate,included,rowIndex,...t})=>t),...data.transactions],categoryMappings,data.rules);
+    const transactions=recategorizeTransactions([...selected.map(({duplicate,included,rowIndex,rawRow,...t})=>t),...data.transactions],categoryMappings,data.rules);
     const duplicateCount=csvImport.preview.filter(t=>t.duplicate).length;
     const excludedCount=csvImport.preview.filter(t=>!t.included).length;
     save({...data,categoryMappings,transactions});
