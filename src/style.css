@@ -946,3 +946,18 @@ footer{color:#98a2b3}
 .spendwise-grid .ag-row-pinned .ag-cell[col-id="description"]{color:#5e5a7b;font-size:10px;font-weight:700}
 .spendwise-grid .ag-row-pinned .ag-cell[col-id="amount"]{color:#5145b4;font-size:12px;font-weight:900}
 @media(max-width:650px){.spendwise-grid .ag-row-pinned .ag-cell[col-id="description"]{font-size:9px}}
+
+
+/* Collapsible page sections */
+.collapsible-section{width:100%;min-width:0;margin:0 0 16px;border:1px solid #e8eaf2;border-radius:15px;background:#fff;box-shadow:0 4px 16px rgba(30,37,67,.03);overflow:hidden}
+.collapsible-section-heading{display:flex;width:100%;min-height:62px;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;border:0;background:#fff;color:#30334a;text-align:left;cursor:pointer}
+.collapsible-section-heading>span{display:flex;min-width:0;flex-direction:column;gap:4px}
+.collapsible-section-heading strong{font:800 14px Manrope,sans-serif}
+.collapsible-section-heading small{color:#9297a5;font:500 10px 'DM Sans',sans-serif}
+.collapsible-chevron{flex:0 0 auto;color:#7770c9;transition:transform .18s ease}
+.collapsible-chevron.is-open{transform:rotate(180deg)}
+.collapsible-section-content{padding:0 14px 14px}
+.collapsible-section-content>.financial-kpis,.collapsible-section-content>.charts-grid{margin-top:0}
+.collapsible-section-content>.dashboard-transactions-panel{margin:0;border:0;box-shadow:none;padding:4px 2px 2px}
+.dashboard-section{margin-top:14px}
+@media(max-width:650px){.collapsible-section{border-radius:12px;margin-bottom:12px}.collapsible-section-heading{min-height:56px;padding:11px 13px}.collapsible-section-content{padding:0 9px 10px}.collapsible-section-heading strong{font-size:13px}}
