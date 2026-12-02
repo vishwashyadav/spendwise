@@ -1537,3 +1537,48 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 .advance-add-transactions>p,.advance-notes p{font-size:13px}
 .advance-add-transactions>.primary-button{margin-top:12px}
 @media(max-width:760px){.advance-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.advance-overview-grid b{font-size:18px}.advance-cards-grid{grid-template-columns:1fr}.advance-form{grid-template-columns:1fr}.advance-form-wide{grid-column:auto}.advance-detail-heading{align-items:flex-start;flex-direction:column}.advance-detail-heading select{width:100%}.advance-form-panel,.advance-detail-panel{padding:15px}.advance-card{padding:15px}}
+
+
+/* Transaction page refresh: grouped month/day ledger and contextual row actions */
+.transaction-grouped-list{display:flex;flex-direction:column;gap:26px;margin-top:8px}
+.transaction-month-group{min-width:0}
+.transaction-month-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 4px 12px;color:var(--text-secondary,#536273)}
+.transaction-month-heading h3{margin:0;font-size:16px;font-weight:750;color:var(--text-secondary,#536273)}
+.transaction-month-heading strong{font-size:16px;font-weight:750;font-variant-numeric:tabular-nums}
+.transaction-day-group{overflow:visible;border:1px solid var(--border,#e1e7ef);border-radius:16px;background:var(--surface,#fff);margin-bottom:12px}
+.transaction-day-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 20px;background:#f1f4f8;border-radius:15px 15px 0 0;color:#536273;font-size:14px;font-weight:750}
+.transaction-day-heading strong{font-weight:750}
+.transaction-day-rows{overflow:visible}
+.transaction-redesign-row{position:relative;display:grid;grid-template-columns:24px 76px minmax(0,1fr) minmax(100px,auto) 42px;align-items:center;gap:14px;min-height:76px;padding:12px 18px;border-top:1px solid #e8edf3;background:#fff}
+.transaction-day-heading+.transaction-day-rows .transaction-redesign-row:first-child{border-top:0}
+.transaction-redesign-row:first-child{border-top:0}
+.transaction-row-date{color:#647286;font-size:13px;white-space:nowrap}
+.transaction-row-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.transaction-row-copy b{font-size:15px;font-weight:650;color:#243244;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.transaction-row-copy span{font-size:13px;color:#657387;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.transaction-row-expense,.transaction-row-income{text-align:right;font-size:16px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.transaction-row-expense{color:#263447}
+.transaction-row-income{color:#07845f}
+.transaction-row-menu-wrap{position:relative;display:flex;justify-content:center}
+.transaction-more-button{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:9px;background:transparent;color:#607087;cursor:pointer;font-size:19px;letter-spacing:2px}
+.transaction-more-button:hover,.transaction-more-button[aria-expanded="true"]{background:#edf2f8;color:#244d78}
+.transaction-menu-dismiss{position:fixed;inset:0;z-index:30;border:0;background:transparent;cursor:default}
+.transaction-action-menu{position:absolute;right:0;top:40px;z-index:31;min-width:190px;padding:6px;background:#fff;border:1px solid #e1e7ef;border-radius:12px;box-shadow:0 12px 34px rgba(25,42,62,.16)}
+.transaction-action-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border:0;border-radius:8px;background:transparent;color:#263447;text-align:left;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.transaction-action-menu button:hover{background:#f2f5f9}
+.transaction-action-menu button.danger-text{color:#c84444}
+.transaction-grouped-list+.minimal-transactions-footer{margin-top:18px}
+@media(max-width:700px){
+ .transaction-grouped-list{gap:22px;margin-top:6px}
+ .transaction-month-heading{padding:0 2px 10px}
+ .transaction-month-heading h3,.transaction-month-heading strong{font-size:15px}
+ .transaction-day-group{border-radius:14px;margin-bottom:10px}
+ .transaction-day-heading{padding:12px 14px;font-size:13px}
+ .transaction-redesign-row{grid-template-columns:20px minmax(0,1fr) auto 34px;gap:10px;min-height:74px;padding:13px 12px}
+ .transaction-row-date{display:none}
+ .transaction-row-copy b{font-size:14px}
+ .transaction-row-copy span{font-size:12px;white-space:normal;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
+ .transaction-row-expense,.transaction-row-income{font-size:14px}
+ .transaction-more-button{width:32px;height:34px;font-size:18px}
+ .transaction-action-menu{right:0;top:36px;min-width:184px}
+}
