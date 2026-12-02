@@ -429,14 +429,14 @@ export default function App() {
   function setTransactionColumnVisible(key,visible){if(!transactionGridApi)return;transactionGridApi.setColumnVisible(key,visible);syncTransactionColumnVisibility(transactionGridApi);}
   function setAllTransactionColumnsVisible(visible){if(!transactionGridApi)return;transactionGridApi.setColumnsVisible(transactionColumnOptions.map(c=>c.key),visible);syncTransactionColumnVisibility(transactionGridApi);}
   const transactionColumns=useMemo(()=>[
-    {headerName:'Select',colId:'select',width:68,minWidth:68,maxWidth:68,sortable:false,filter:false,resizable:false,pinned:'left',cellRenderer:p=><input className="transaction-select-checkbox" type="checkbox" aria-label="Select transaction" checked={selectedTransactionIds.includes(p.data.id)} onChange={()=>toggleTransactionSelection(p.data.id)}/>},
-    {headerName:'Date',field:'date',minWidth:132,filter:'agDateColumnFilter',valueFormatter:p=>p.value?new Date(p.value+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):''},
-    {headerName:'Description',field:'description',flex:2,minWidth:230,filter:'agTextColumnFilter',tooltipField:'description',tooltipValueGetter:p=>p.value||'',cellClass:'description-grid-cell'},
-    {headerName:'Payee',field:'payee',flex:1.3,minWidth:170,filter:'agTextColumnFilter'},
-    {headerName:'Category',field:'category',minWidth:150,filter:'agTextColumnFilter',cellClass:'category-grid-cell'},
-    {headerName:'Subcategory',field:'subcategory',minWidth:160,filter:'agTextColumnFilter',valueFormatter:p=>p.value||'—'},
-    {headerName:'Type',field:'type',minWidth:120,filter:'agTextColumnFilter',valueFormatter:p=>p.value==='income'?'Credit':'Debit'},
-    {headerName:'Amount',field:'amount',minWidth:150,filter:'agNumberColumnFilter',type:'numericColumn',valueFormatter:p=>money(p.value),cellClass:p=>p.data?.type==='income'?'grid-income':'grid-expense'},
+    {headerName:'Select',colId:'select',width:58,minWidth:58,maxWidth:58,sortable:false,filter:false,resizable:false,pinned:'left',cellRenderer:p=><input className="transaction-select-checkbox" type="checkbox" aria-label="Select transaction" checked={selectedTransactionIds.includes(p.data.id)} onChange={()=>toggleTransactionSelection(p.data.id)}/>},
+    {headerName:'Date',field:'date',flex:1,minWidth:104,filter:'agDateColumnFilter',valueFormatter:p=>p.value?new Date(p.value+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):''},
+    {headerName:'Description',field:'description',flex:2,minWidth:150,filter:'agTextColumnFilter',tooltipField:'description',tooltipValueGetter:p=>p.value||'',cellClass:'description-grid-cell'},
+    {headerName:'Payee',field:'payee',flex:1.2,minWidth:112,filter:'agTextColumnFilter'},
+    {headerName:'Category',field:'category',flex:1,minWidth:108,filter:'agTextColumnFilter',cellClass:'category-grid-cell'},
+    {headerName:'Subcategory',field:'subcategory',flex:1,minWidth:108,filter:'agTextColumnFilter',valueFormatter:p=>p.value||'—'},
+    {headerName:'Type',field:'type',flex:.7,minWidth:82,filter:'agTextColumnFilter',valueFormatter:p=>p.value==='income'?'Credit':'Debit'},
+    {headerName:'Amount',field:'amount',flex:1,minWidth:104,filter:'agNumberColumnFilter',type:'numericColumn',valueFormatter:p=>money(p.value),cellClass:p=>p.data?.type==='income'?'grid-income':'grid-expense'},
     {headerName:'',colId:'actions',width:124,minWidth:124,maxWidth:124,sortable:false,filter:false,resizable:false,suppressHeaderMenuButton:true,cellStyle:{overflow:'visible',display:'flex',alignItems:'center',justifyContent:'center'},cellRenderer:p=><div className="grid-row-actions"><button type="button" className="grid-row-action" aria-label={'Edit '+(p.data.description||'transaction')} title="Edit transaction" onClick={e=>{e.stopPropagation();openEditTransaction(p.data);}}>Edit</button><button type="button" className="grid-row-action danger" aria-label={'Delete '+(p.data.description||'transaction')} title="Delete transaction" onClick={e=>{e.stopPropagation();setDeleteTarget(p.data);}}>Delete</button></div>},
   ],[selectedTransactionIds]);
   const expenseGroups=Array.isArray(data.expenseGroups)?data.expenseGroups:[];
