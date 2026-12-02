@@ -97,6 +97,7 @@ export default function App() {
   const [transactionPage,setTransactionPage] = useState(1);
   const [selectedTransactionIds,setSelectedTransactionIds]=useState([]);
   const [openTransactionMenuId,setOpenTransactionMenuId]=useState(null);
+  const [transactionView,setTransactionView]=useState('grouped');
   const [transactionView,setTransactionView]=useState(()=>{try{return localStorage.getItem('spendwise.transactionView')||'grouped';}catch{return 'grouped';}});
   const [groupDialogOpen,setGroupDialogOpen]=useState(false);
   const [groupName,setGroupName]=useState('');
@@ -685,10 +686,10 @@ export default function App() {
           {transactionMonthGroups.map(group=><section className="transaction-month-group" key={group.month}>
             <header className="transaction-month-heading"><h3>{group.month}</h3><strong>{money(group.total)}</strong></header>
             {group.days.map(day=><section className="transaction-day-group" key={day.date}>
-              {day.transactions.length>1&&<header className="transaction-day-heading"><span>{transactionDateLabel(day.date)}</span><strong>{day.transactions.length} transactions · {money(day.total)}</strong></header>}
+              {transactionView==='grouped'&&day.transactions.length>1&&<header className="transaction-day-heading"><span>{transactionDateLabel(day.date)}</span><strong>{day.transactions.length} transactions · {money(day.total)}</strong></header>}
               <div className="transaction-day-rows">{day.transactions.map((t,i)=><article className="transaction-redesign-row" key={t.id}>
                 <input className="transaction-select-checkbox" type="checkbox" aria-label={'Select transaction '+(t.description||i+1)} checked={selectedTransactionIds.includes(t.id)} onChange={()=>toggleTransactionSelection(t.id)}/>
-                <span className="transaction-row-date">{day.transactions.length===1?transactionDateLabel(day.date):''}</span>
+                <span className="transaction-row-date">{transactionView==='list'||day.transactions.length===1?transactionDateLabel(day.date):''}</span>
                 <div className="transaction-row-copy"><b>{t.description||t.payee||'Transaction'}</b><span>{t.payee||'Unknown payee'} · {t.category||'Other'}{t.subcategory?' · '+t.subcategory:''}</span></div>
                 <strong className={t.type==='income'?'transaction-row-income':'transaction-row-expense'}>{t.type==='income'?'+':'−'}{money(t.amount)}</strong>
                 <div className="transaction-row-menu-wrap">
