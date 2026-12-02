@@ -1600,3 +1600,12 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
  .transaction-list-row{grid-template-columns:20px minmax(0,1fr) auto 34px;gap:10px;min-height:74px;padding:13px 12px}
  .transaction-list-row .transaction-row-date{display:none}
 }
+
+/* Transaction layout switcher */
+.transaction-view-switch{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:14px 0 18px;color:#657387;font-size:12px;font-weight:650}
+.transaction-view-switch button{border:1px solid #dce4ed;border-radius:9px;background:#fff;color:#536273;padding:8px 12px;font-size:12px;font-weight:650;cursor:pointer}
+.transaction-view-switch button.active{border-color:#315b84;background:#edf3f9;color:#244d78}
+.transaction-list-view .transaction-day-group{border:0;border-radius:0;background:transparent;margin:0}
+.transaction-list-view .transaction-day-rows{overflow:visible;border:1px solid #e1e7ef;border-radius:14px;background:#fff}
+.transaction-list-view .transaction-redesign-row{min-height:72px}
+@media(max-width:700px){.transaction-view-switch{justify-content:flex-start;flex-wrap:wrap;margin:12px 0 16px}.transaction-view-switch>span{margin-right:4px}.transaction-view-switch button{padding:8px 10px}}
