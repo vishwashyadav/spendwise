@@ -161,7 +161,7 @@ test('PhonePe CSV import detects duplicates before saving and excludes them by d
     'Date,Amount,Transaction Type,Transaction Details,UTR',
     '02/12/2026,850,DEBIT,Paid to Rahul,UTR-QA-001',
     '02/12/2026,850,DEBIT,Paid to Rahul,UTR-QA-001'
-  ].join('\\n');
+  ].join('\n');
 
   await page.locator('input[type="file"]').setInputFiles({
     name: 'phonepe-qa.csv',
