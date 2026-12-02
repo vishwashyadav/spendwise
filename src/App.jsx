@@ -6,7 +6,7 @@ import 'ag-grid-community/styles/ag-grid.css';
 import 'ag-grid-community/styles/ag-theme-quartz.css';
 ModuleRegistry.registerModules([AllCommunityModule]);
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell, BarChart, Bar } from 'recharts';
-import { Wallet, Plus, Upload, Download, LogIn, LogOut, RefreshCw, Search, Trash2, TrendingUp, IndianRupee, CalendarDays, Tags, ShieldCheck, SlidersHorizontal, ChevronDown, ArrowDownRight, ArrowUpRight, Activity, ReceiptText, WalletCards, Sparkles } from 'lucide-react';
+import { Wallet, Plus, Upload, Download, LogIn, LogOut, RefreshCw, Search, Trash2, TrendingUp, IndianRupee, CalendarDays, Tags, ShieldCheck, SlidersHorizontal, ChevronDown, Pencil, ArrowDownRight, ArrowUpRight, Activity, ReceiptText, WalletCards, Sparkles } from 'lucide-react';
 
 const CATEGORIES = ['Food & Dining','Groceries','Transport','Shopping','Bills & Utilities','Entertainment','Health','Travel','Education','Rent','Family & Personal','EMI & Loans','Gifts & Donations','Investments','Cash Withdrawal','Home','Other'];
 const COLORS = ['#7666e8','#19a78b','#f59e0b','#e76f51','#4c91d8','#b56bd6','#d65d87','#84934b','#5e718b','#c18a52','#929292'];
@@ -96,6 +96,7 @@ export default function App() {
   const [sortDirection,setSortDirection] = useState(()=>savedFilterPreferences.sortDirection??'desc');
   const [transactionPage,setTransactionPage] = useState(1);
   const [selectedTransactionIds,setSelectedTransactionIds]=useState([]);
+  const [openTransactionMenuId,setOpenTransactionMenuId]=useState(null);
   const [groupDialogOpen,setGroupDialogOpen]=useState(false);
   const [groupName,setGroupName]=useState('');
   const [groupCategory,setGroupCategory]=useState('Entertainment');
@@ -430,6 +431,19 @@ export default function App() {
   const transactionPageSize=20;
   const transactionPageCount=Math.max(1,Math.ceil(filtered.length/transactionPageSize));
   const transactionPageRows=filtered.slice((transactionPage-1)*transactionPageSize,transactionPage*transactionPageSize);
+  const transactionMonthGroups=useMemo(()=>{
+    const months=new Map();
+    transactionPageRows.forEach(t=>{
+      const date=t.date||t.transactionDate||'Unknown';
+      const month=date==='Unknown'?'Date unavailable':new Date(date+'T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+      if(!months.has(month))months.set(month,new Map());
+      const days=months.get(month);
+      if(!days.has(date))days.set(date,[]);
+      days.get(date).push(t);
+    });
+    return [...months.entries()].map(([month,days])=>({month,days:[...days.entries()].map(([date,transactions])=>({date,transactions,total:transactions.filter(t=>t.type!=='income').reduce((n,t)=>n+(Number(t.amount)||0),0)})),total:[...days.values()].flat().filter(t=>t.type!=='income').reduce((n,t)=>n+(Number(t.amount)||0),0)}));
+  },[transactionPageRows]);
+  const transactionDateLabel=date=>date==='Unknown'?'Date unavailable':new Date(date+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
   const transactionColumnOptions=[{key:'select',label:'Select'},{key:'date',label:'Date'},{key:'description',label:'Description'},{key:'payee',label:'Payee'},{key:'category',label:'Category'},{key:'subcategory',label:'Subcategory'},{key:'type',label:'Transaction type'},{key:'amount',label:'Amount'},{key:'actions',label:'Actions'}];
   const transactionColumnPreferenceKey='spendwise.transactionGrid.columns.v1';
   function readTransactionColumnPreferences(){try{return JSON.parse(localStorage.getItem(transactionColumnPreferenceKey)||'{}')||{};}catch{return {};}}
@@ -662,8 +676,25 @@ export default function App() {
           </div>
         </div>
         <div className="minimal-table-toolbar"><div className="minimal-selection"><input type="checkbox" aria-label="Select all transactions" checked={filtered.length>0&&filtered.every(t=>selectedTransactionIds.includes(t.id))} onChange={e=>setSelectedTransactionIds(ids=>e.target.checked?[...new Set([...ids,...filtered.map(t=>t.id)])]:ids.filter(id=>!filtered.some(t=>t.id===id)))}/><b>{selectedTransactionIds.length} selected</b>{selectedTransactionIds.length>0&&<button type="button" onClick={openGroupDialog}><Tags size={15}/> Group</button>}</div><div className="minimal-table-actions"><div className="column-picker-wrap"><button type="button" className="minimal-utility-button column-picker-trigger" onClick={()=>setShowColumnPicker(v=>!v)}><SlidersHorizontal size={16}/> Columns <ChevronDown size={14}/></button>{showColumnPicker&&<><button type="button" className="column-picker-backdrop" aria-label="Close column options" onClick={()=>setShowColumnPicker(false)}></button><div className="column-picker-menu"><div className="column-picker-head"><b>Show / hide columns</b><button type="button" onClick={()=>setShowColumnPicker(false)} aria-label="Close">×</button></div><div className="column-picker-actions"><button type="button" onClick={()=>setAllTransactionColumnsVisible(true)}>Show all</button><button type="button" onClick={()=>setAllTransactionColumnsVisible(false)}>Hide all</button></div>{transactionColumnOptions.filter(col=>!['select','actions'].includes(col.key)).map(col=><label className="column-picker-option" key={col.key}><input type="checkbox" checked={columnVisibility[col.key]??true} onChange={e=>setTransactionColumnVisible(col.key,e.target.checked)}/><span>{col.label}</span></label>)}<p>Choose which columns appear in the grid.</p></div></>}</div><button type="button" className="minimal-utility-button" onClick={exportCsv}><Download size={16}/> Export</button></div></div>
-        <div className="spendwise-grid ag-theme-quartz minimal-transactions-grid"><AgGridReact theme="legacy" onGridReady={e=>{setTransactionGridApi(e.api);applyTransactionColumnPreferences(e.api);updateGridAggregate(e.api);}} onFilterChanged={e=>updateGridAggregate(e.api)} onRowDataUpdated={e=>updateGridAggregate(e.api)} onColumnVisible={e=>syncTransactionColumnVisibility(e.api)} rowData={transactionPageRows} columnDefs={transactionColumns} defaultColDef={{sortable:true,filter:false,floatingFilter:false,resizable:true,wrapHeaderText:true,autoHeaderHeight:true}} pagination={false} animateRows={true} ensureDomOrder={true} rowHeight={54} headerHeight={48} suppressCellFocus={true} enableCellTextSelection={true} domLayout="autoHeight" overlayNoRowsTemplate="No transactions match your filters."/></div>
-        <div className="transaction-mobile-list minimal-mobile-transactions">{transactionPageRows.map((t,i)=><article className="transaction-mobile-card" key={t.id}><div className="transaction-mobile-main"><input className="transaction-select-checkbox" type="checkbox" aria-label={'Select transaction '+(t.description||i+1)} checked={selectedTransactionIds.includes(t.id)} onChange={()=>toggleTransactionSelection(t.id)}/><div className="transaction-mobile-copy"><b>{t.description||t.payee||'Transaction'}</b><span>{t.payee||'Unknown payee'} · {t.category||'Other'}</span><small>{t.date?new Date(t.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'Date unavailable'}</small></div><strong className={t.type==='income'?'mobile-amount-income':'mobile-amount-expense'}>{t.type==='income'?'+':'−'}{money(t.amount)}</strong></div><div className="transaction-mobile-actions"><button type="button" className="minimal-row-action" onClick={()=>openEditTransaction(t)}>Edit</button><button type="button" className="minimal-row-action danger-text" onClick={()=>setDeleteTarget(t)}>Delete</button></div></article>)}{filtered.length===0&&<div className="mobile-transactions-empty">No transactions match your filters.</div>}</div>
+        <div className="transaction-grouped-list">
+          {transactionMonthGroups.map(group=><section className="transaction-month-group" key={group.month}>
+            <header className="transaction-month-heading"><h3>{group.month}</h3><strong>{money(group.total)}</strong></header>
+            {group.days.map(day=><section className="transaction-day-group" key={day.date}>
+              {day.transactions.length>1&&<header className="transaction-day-heading"><span>{transactionDateLabel(day.date)}</span><strong>{day.transactions.length} transactions · {money(day.total)}</strong></header>}
+              <div className="transaction-day-rows">{day.transactions.map((t,i)=><article className="transaction-redesign-row" key={t.id}>
+                <input className="transaction-select-checkbox" type="checkbox" aria-label={'Select transaction '+(t.description||i+1)} checked={selectedTransactionIds.includes(t.id)} onChange={()=>toggleTransactionSelection(t.id)}/>
+                <span className="transaction-row-date">{day.transactions.length===1?transactionDateLabel(day.date):''}</span>
+                <div className="transaction-row-copy"><b>{t.description||t.payee||'Transaction'}</b><span>{t.payee||'Unknown payee'} · {t.category||'Other'}{t.subcategory?' · '+t.subcategory:''}</span></div>
+                <strong className={t.type==='income'?'transaction-row-income':'transaction-row-expense'}>{t.type==='income'?'+':'−'}{money(t.amount)}</strong>
+                <div className="transaction-row-menu-wrap">
+                  <button type="button" className="transaction-more-button" aria-label={'Actions for '+(t.description||'transaction')} aria-expanded={openTransactionMenuId===t.id} onClick={()=>setOpenTransactionMenuId(id=>id===t.id?null:t.id)}><span>•••</span></button>
+                  {openTransactionMenuId===t.id&&<><button type="button" className="transaction-menu-dismiss" aria-label="Close transaction menu" onClick={()=>setOpenTransactionMenuId(null)}></button><div className="transaction-action-menu"><button type="button" onClick={()=>{setOpenTransactionMenuId(null);openEditTransaction(t);}}><Pencil size={15}/>Edit transaction</button><button type="button" className="danger-text" onClick={()=>{setOpenTransactionMenuId(null);setDeleteTarget(t);}}><Trash2 size={15}/>Delete transaction</button></div></>}
+                </div>
+              </article>)}</div>
+            </section>)}
+          </section>)}
+          {!transactionPageRows.length&&<div className="mobile-transactions-empty">No transactions match your filters.</div>}
+        </div>
         <div className="minimal-transactions-footer"><span>Showing {filtered.length?((transactionPage-1)*transactionPageSize+1):0}–{Math.min(transactionPage*transactionPageSize,filtered.length)} of {filtered.length} transactions</span><div className="minimal-summary-values"><span>Total income <b className="summary-income">{money(transactionSummary.income)}</b></span><span>Total expenses <b className="summary-expense">{money(transactionSummary.expenses)}</b></span><span>Net <b className={transactionSummary.net>=0?'summary-net-positive':'summary-net-negative'}>{transactionSummary.net>=0?'+':''}{money(transactionSummary.net)}</b></span></div><div className="minimal-pagination"><button type="button" aria-label="Previous page" disabled={transactionPage<=1} onClick={()=>setTransactionPage(p=>Math.max(1,p-1))}>‹</button><b>{transactionPage} / {transactionPageCount}</b><button type="button" aria-label="Next page" disabled={transactionPage>=transactionPageCount} onClick={()=>setTransactionPage(p=>Math.min(transactionPageCount,p+1))}>›</button></div></div>
       </>}
       </section>}
