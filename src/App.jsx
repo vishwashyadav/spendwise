@@ -14,10 +14,14 @@ const money = n => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR
 const monthKey = d => { const x = new Date(d); return Number.isNaN(+x) ? 'Unknown' : x.toLocaleString('en-IN',{month:'short',year:'2-digit'}); };
 const localDate = () => { const d = new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const initial = { transactions: [], rules: {}, schemaVersion: 1 };
+const APP_VERSION = '0.3.0';
+const BUILD_ID = 'csv-import-fix';
 function extractCounterparty(description) {
   const text=String(description||'').trim();
   const match=text.match(/^(?:paid\s+to|received\s+from)\s+(.+?)\s*$/i);
-  return match?match[1].trim():'';
+  if(match)return match[1].trim();
+  const service=text.match(/^paid\s*[-–:]\s*(.+?)\s*$/i);
+  return service?service[1].trim():'';
 }
 function categoryForTransaction(transaction, mappings, legacyRules={}) {
   const haystack=`${transaction.payee||''} ${transaction.description||''}`.toLowerCase();
@@ -187,16 +191,33 @@ export default function App() {
   }
   async function importCsv(file) {
     if(!file)return;
-    Papa.parse(file,{header:true,skipEmptyLines:true,transformHeader:h=>h.trim(),complete:({data:rows,meta})=>{
-      const headers=meta.fields||Object.keys(rows[0]||{});
-      if(!headers.length||!rows.length){setError('CSV is empty or has no header row.');return;}
-      const aliases={date:['date','transactiondate','transactiondatetime','createdat','timestamp'],amount:['amount','transactionamount','totalamount'],debit:['debit','withdrawal','debitamount'],credit:['credit','deposit','creditamount'],type:['type','transactiontype','drcr'],description:['description','remark','narration','details','transactiondetails'],payee:['payee','recipient','paidto','merchant','beneficiary','counterparty','name'],reference:['utr','reference','transactionid'],status:['status','transactionstatus']};
-      const norm=h=>h.toLowerCase().replace(/[^a-z0-9]/g,'');
-      const map={};Object.entries(aliases).forEach(([k,a])=>map[k]=headers.find(h=>a.includes(norm(h)))||'');
-      const payees=[...new Set(rows.map(r=>{const explicit=map.payee&&map.payee!==map.description?String(r[map.payee]||'').trim():'';return explicit||extractCounterparty(r[map.description])||'Unspecified payee';}).filter(Boolean))];
-      const cats={};payees.forEach(p=>{const known=categoryForTransaction({payee:p,description:p,date:localDate()},data.categoryMappings,data.rules);cats[p]=known&&known!=='Other'?known:guessCategory(p,data.rules);});
-      setCsvImport({batchId:crypto.randomUUID(),fileName:file.name,headers,rows,mapping:map,payees,payeeCategories:cats,payeeSubcategories:{},preview:null});
-    },error:()=>setError('Unable to read CSV file.')});
+    try{
+      const text=await file.text();
+      const lines=text.split(/\r\n|\n|\r/);
+      const norm=h=>String(h||'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+      // PhonePe exports include account and duration lines before the real CSV header.
+      // Locate the actual transaction header instead of treating the first preamble line as headers.
+      let headerLineIndex=-1;
+      for(let i=0;i<Math.min(lines.length,30);i++){
+        const cells=Papa.parse(lines[i],{skipEmptyLines:true}).data?.[0]||[];
+        const names=cells.map(norm);
+        if(names.includes('date')&&names.includes('amount')&&(names.includes('transactiontype')||names.includes('type'))&&(names.includes('transactiondetails')||names.includes('description'))){
+          headerLineIndex=i;break;
+        }
+      }
+      if(headerLineIndex<0){setError('Could not find the transaction header row. Please upload the original PhonePe CSV.');return;}
+      const csvText=lines.slice(headerLineIndex).join('\n');
+      Papa.parse(csvText,{header:true,skipEmptyLines:true,transformHeader:h=>h.replace(/^\uFEFF/,'').trim(),transform:value=>typeof value==='string'?value.trim():value,complete:({data:rows,meta})=>{
+        const headers=meta.fields||Object.keys(rows[0]||{});
+        if(!headers.length||!rows.length){setError('CSV is empty or has no transaction rows.');return;}
+        const aliases={date:['date','transactiondate','transactiondatetime','createdat','timestamp'],amount:['amount','transactionamount','totalamount'],debit:['debit','withdrawal','debitamount'],credit:['credit','deposit','creditamount'],type:['type','transactiontype','drcr'],description:['description','remark','narration','details','transactiondetails'],payee:['payee','recipient','paidto','merchant','beneficiary','counterparty','name'],reference:['utr','reference','transactionid'],status:['status','transactionstatus']};
+        const map={};Object.entries(aliases).forEach(([k,a])=>map[k]=headers.find(h=>a.includes(norm(h)))||'');
+        const payees=[...new Set(rows.map(r=>{const explicit=map.payee&&map.payee!==map.description?String(r[map.payee]||'').trim():'';return explicit||extractCounterparty(r[map.description])||'Unspecified payee';}).filter(Boolean))];
+        const cats={};payees.forEach(p=>{const known=categoryForTransaction({payee:p,description:p,date:localDate()},data.categoryMappings,data.rules);cats[p]=known&&known!=='Other'?known:guessCategory(p,data.rules);});
+        setCsvImport({batchId:crypto.randomUUID(),fileName:file.name,headers,rows,mapping:map,payees,payeeCategories:cats,payeeSubcategories:{},preview:null});
+        setError('');
+      },error:()=>setError('Unable to read CSV file.')});
+    }catch{setError('Unable to read CSV file.');}
   }
   function updateCsvMapping(field,value){
     setCsvImport(c=>{
@@ -448,7 +469,7 @@ export default function App() {
   function exportCsv(){const csv=Papa.unparse(data.transactions);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='spendwise-transactions.csv';a.click();URL.revokeObjectURL(a.href);}
   async function logout(){await fetch('/api/auth/logout',{method:'POST'});setUser(null);setData(initial);}
   return <div className="app-shell">
-    <header className="topbar"><button type="button" className="brand brand-menu-trigger" aria-label="Open navigation menu" aria-expanded={navOpen} onClick={()=>setNavOpen(v=>!v)}><div className="brand-icon"><Wallet size={21}/></div><div><b>Spendwise</b><small>Personal finance, made clear</small></div></button>
+    <header className="topbar"><button type="button" className="brand brand-menu-trigger" aria-label="Open navigation menu" aria-expanded={navOpen} onClick={()=>setNavOpen(v=>!v)}><div className="brand-icon"><Wallet size={21}/></div><div><b>Spendwise</b><small>Personal finance, made clear</small><span className="app-version" title="Spendwise release 0.3.0 · CSV import header detection update" style={{display:"inline-block",marginTop:3,fontSize:10,lineHeight:1.2,fontWeight:600,letterSpacing:"0.02em",color:"#7666e8",background:"#f1efff",border:"1px solid #e3dfff",borderRadius:5,padding:"2px 6px"}}>v{APP_VERSION} · {BUILD_ID}</span></div></button>
       <div className="auth-actions">{user?<><span className="sync-state">{syncing?<RefreshCw size={14} className="spin"/>:<ShieldCheck size={14}/>} {syncing?'Syncing':'Private sync'}</span><span className="user-label">{user.login}</span><button className="icon-button" title="Sign out" onClick={logout}><LogOut size={17}/></button></>:<a className="primary-button" href="/api/auth/login"><LogIn size={16}/> Sign in with GitHub</a>}</div>
     </header>
     {navOpen&&<><button className="nav-drawer-backdrop" aria-label="Close navigation" onClick={()=>setNavOpen(false)}></button><nav className="nav-drawer" aria-label="Main navigation"><div className="nav-drawer-heading"><b>Menu</b><button type="button" className="icon-button" onClick={()=>setNavOpen(false)} aria-label="Close menu">×</button></div><button className={activeScreen==='dashboard'?'active':''} onClick={()=>{setActiveScreen('dashboard');setNavOpen(false)}}>Dashboard</button><button className={activeScreen==='insights'?'active':''} onClick={()=>{setActiveScreen('insights');setNavOpen(false)}}><Sparkles size={15}/> AI Insights</button><button className={activeScreen==='agent'?'active':''} onClick={()=>{setActiveScreen('agent');setNavOpen(false)}}><Sparkles size={15}/> AI Agent</button><button className={activeScreen==='transactions'?'active':''} onClick={()=>{setActiveScreen('transactions');setNavOpen(false)}}>Transactions</button><button className={activeScreen==='groups'?'active':''} onClick={()=>{setActiveScreen('groups');setNavOpen(false)}}><Tags size={15}/> Expense Groups ({expenseGroups.length})</button><button className={activeScreen==='import'?'active':''} onClick={()=>{setCsvImport(null);setActiveScreen('import');setNavOpen(false)}}>Import CSV</button><button className={activeScreen==='mapping'?'active':''} onClick={()=>{setActiveScreen('mapping');setNavOpen(false)}}>Categorize Other ({data.transactions.filter(t=>t.category==='Other').length})</button><button className={activeScreen==='categories'?'active':''} onClick={()=>{setActiveScreen('categories');setNavOpen(false)}}>Manage Categories</button></nav></>}
