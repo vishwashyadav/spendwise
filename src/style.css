@@ -1682,3 +1682,10 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 .transactions-page-panel .minimal-transaction-filters{padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 .transactions-page-panel .collapsible-section-content{padding:0 20px 20px}
 @media(max-width:650px){.transactions-page-panel .collapsible-section-content{padding:0 12px 14px}}
+
+
+/* Transaction selection controls */
+.transaction-select-cell{display:flex;align-items:center;justify-content:center;flex:0 0 34px;align-self:stretch;cursor:pointer}
+.transaction-select-cell input,.classic-transactions-grid input[type="checkbox"]{width:16px;height:16px;accent-color:#315f86;cursor:pointer}
+.transaction-redesign-row.is-selected{background:#f2f7fb}
+.transaction-redesign-row{gap:12px}
