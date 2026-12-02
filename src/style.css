@@ -1053,3 +1053,90 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Dashboard and page surfaces — premium information hierarchy */
+.main .welcome .muted{max-width:680px;color:#6f8091;font-size:13px;line-height:1.65}
+.main .welcome .secondary-button{min-height:40px;border-color:#dce5ec;color:#4c6276}
+.financial-kpis{gap:14px}
+.kpi-card{position:relative;min-height:142px;padding:20px;border:1px solid #e7edf2;border-radius:14px;background:#fff;box-shadow:0 3px 12px rgba(26,47,67,.035)}
+.kpi-card .kpi-top{color:#64778a;font-size:12px;font-weight:650}
+.kpi-card>strong{display:block;margin:14px 0 9px;color:#20384d;font-size:clamp(22px,2.2vw,29px);font-weight:760;letter-spacing:-.045em}
+.kpi-card>small{color:#8391a0;font-size:11px}
+.kpi-card .kpi-icon{width:34px;height:34px;border-radius:10px;background:#eff4f8;color:#315f86}
+.kpi-card.kpi-expense .kpi-icon{background:#fbefed;color:#b65b53}
+.kpi-card.kpi-income .kpi-icon{background:#eaf5ef;color:#28845f}
+.kpi-card.kpi-positive .kpi-icon{background:#eaf5ef;color:#28845f}
+.kpi-card.kpi-negative .kpi-icon{background:#fbefed;color:#b65b53}
+.charts-grid{gap:16px}
+.charts-grid>.panel{min-width:0;padding:21px;border:1px solid #e7edf2;border-radius:14px;background:#fff;box-shadow:0 3px 12px rgba(26,47,67,.035)}
+.main .panel-heading h2{color:#20384d;font-size:15px;font-weight:730;letter-spacing:-.02em}
+.main .panel-heading p{color:#8391a0;font-size:11px;line-height:1.5}
+.chart-label{border-radius:20px;background:#f1f5f8;color:#63788b}
+.legend{gap:9px}
+.legend>div{color:#627487;font-size:10px}
+.legend>div b{color:#31485d;font-size:10px}
+.category-share-track{background:#edf1f4}
+.category-share-meta{color:#53687b}
+.dashboard-transactions-panel{border:1px solid #e7edf2!important;border-radius:14px!important}
+.dashboard-transactions-panel .panel-heading{padding-bottom:13px;border-bottom:1px solid #edf1f4}
+.dashboard-transactions-panel .panel-heading .secondary-button{color:#315f86}
+.transaction-mobile-card,.mobile-transaction-card{border-color:#e7edf2;background:#fff}
+.transaction-mobile-card{border-radius:12px}
+.transaction-mobile-copy b,.mobile-transaction-info b{color:#263e53}
+.transaction-mobile-copy span,.mobile-transaction-info span{color:#61778a}
+.transaction-mobile-copy small,.mobile-transaction-info small{color:#8a98a6}
+.mobile-amount-expense{color:#b65b53}
+.mobile-amount-income{color:#28845f}
+.transactions-page-panel,.transactions-panel{border-radius:14px!important}
+.transactions-page-panel>.panel-heading{padding-bottom:16px;border-bottom:1px solid #edf1f4}
+.transactions-page-panel .transaction-filters,.ag-filter-toolbar{border-color:#e7edf2;background:#f8fafc}
+.transactions-page-panel .transaction-filters input,.transactions-page-panel .transaction-filters select,.ag-filter-toolbar input,.ag-filter-toolbar select{border-color:#dfe7ee;color:#42586c}
+.transaction-group-toolbar{border-color:#e3eaf0;background:#f8fafc}
+.transaction-group-toolbar b{color:#344d62}
+.transaction-group-toolbar small{color:#8291a0}
+.spendwise-grid{--ag-foreground-color:#42586c;--ag-header-background-color:#f6f8fa;--ag-header-foreground-color:#65798b;--ag-border-color:#e7edf2;--ag-row-border-color:#edf1f4;--ag-row-hover-color:#f7fafc;--ag-selected-row-background-color:#edf3f8;--ag-input-focus-border-color:#315f86;--ag-checkbox-checked-color:#315f86}
+.spendwise-grid .ag-row-pinned{background:#eef4f8!important;border-top-color:#cbd9e4;color:#294b67}
+.spendwise-grid .ag-row-pinned .ag-cell[col-id="date"],.spendwise-grid .ag-row-pinned .ag-cell[col-id="amount"]{color:#294b67}
+.column-picker-trigger{border-color:#dfe7ee;color:#4f6579}
+.column-picker-actions button{border-color:#dce6ee;background:#f3f7fa;color:#315f86}
+.column-picker-option input:checked{background:#315f86;border-color:#315f86}
+.agent-chat-panel,.ai-insights-panel{border:1px solid #e7edf2!important}
+.ai-sparkle-icon{background:#edf3f8;color:#315f86}
+.agent-message-user{background:#315f86}
+.agent-message-assistant{background:#f6f8fa;border-color:#e7edf2}
+.agent-starters button,.ai-suggested-questions button{border-color:#dfe7ee;color:#536a7e}
+.agent-starters button:hover,.ai-suggested-questions button:hover{border-color:#b8cad9;color:#315f86}
+.mapping-hero .eyebrow,.mapping-step,.mapping-editor-heading .mapping-step{color:#527a9a}
+.mapping-editor-card,.saved-mappings-card,.mapping-metrics>div{border-color:#e7edf2;box-shadow:0 3px 12px rgba(26,47,67,.035)}
+.mapping-editor-card.is-editing{border-color:#b7cad9;box-shadow:0 0 0 3px rgba(49,95,134,.08)}
+.mapping-rule-note{border-color:#e1ebf2;background:#f6f9fb;color:#526f86}
+.mapping-rule-note b{color:#315f86}
+.mapping-count-pill,.mapping-edit-indicator{background:#edf3f8;color:#315f86}
+.mapping-rule-icon{background:#edf3f8;color:#315f86}
+.mapping-category-cell b{background:#eff4f8;color:#3d6484}
+.category-admin-row,.subcategory-manager{border-color:#e7edf2;background:#fff}
+.subcategory-chip{background:#edf3f8;color:#315f86}
+.group-settlement-summary{border-color:#e7edf2;background:#fff;box-shadow:0 3px 12px rgba(26,47,67,.035)}
+.group-settlement-heading>div>span{color:#527a9a}
+.group-summary-count{background:#edf3f8;color:#315f86}
+.expense-group-card{border-color:#e7edf2;background:#fff;box-shadow:0 3px 12px rgba(26,47,67,.035)}
+.group-category-label{background:#edf3f8;color:#315f86}
+.group-detail-panel{border-color:#e7edf2}
+.global-notice{border-color:#ead9bd;background:#fffaf1;color:#745624}
+@media(max-width:760px){
+ .financial-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .kpi-card{min-height:125px;padding:14px}
+ .kpi-card>strong{font-size:21px}
+ .charts-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .charts-grid>.panel{padding:15px}
+ .main .welcome{display:flex;flex-direction:column}
+ .main .welcome>.secondary-button{align-self:flex-start}
+ .transactions-page-panel{padding:14px!important}
+}
+@media(max-width:420px){
+ .financial-kpis{gap:7px}
+ .kpi-card{padding:12px}
+ .kpi-card .kpi-top{font-size:10px}
+ .kpi-card>strong{font-size:19px}
+ .kpi-card>small{font-size:9px}
+}
