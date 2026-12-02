@@ -612,13 +612,17 @@ export default function App() {
   function changeSort(field){if(sortBy===field)setSortDirection(d=>d==='asc'?'desc':'asc');else{setSortBy(field);setSortDirection(field==='date'||field==='amount'?'desc':'asc');}}
   function sortLabel(field,label){return <button type="button" className="sort-header" onClick={()=>changeSort(field)}>{label}<span>{sortBy===field?(sortDirection==='asc'?'↑':'↓'):'↕'}</span></button>;}
   function clearTransactionFilters(){setQuery('');setMonth('all');setCategoryFilter('all');setTypeFilter('all');setDateFrom('');setDateTo('');setMinAmount('');setMaxAmount('');}
-  const expenses=filtered.filter(t=>t.type!=='income');
-  const total=expenses.reduce((s,t)=>s+Number(t.amount),0);
-  const income=filtered.filter(t=>t.type==='income').reduce((s,t)=>s+Number(t.amount),0);
+  // Keep derived collections referentially stable. This prevents chart/category
+  // calculations from repeating on unrelated UI state changes (dialogs, menus, etc.).
+  const expenses=useMemo(()=>filtered.filter(t=>t.type!=='income'),[filtered]);
+  const incomeTransactions=useMemo(()=>filtered.filter(t=>t.type==='income'),[filtered]);
+  const total=transactionSummary.expenses;
+  const income=transactionSummary.income;
   const trend=useMemo(()=>{
-    const map={}; filtered.filter(t=>t.type!=='income').forEach(t=>{const d=new Date(t.date+'T00:00:00');const k=d.toLocaleString('en-IN',{month:'short',year:'2-digit'});map[k]=(map[k]||0)+Number(t.amount);});
+    const map={};
+    expenses.forEach(t=>{const d=new Date(t.date+'T00:00:00');const k=d.toLocaleString('en-IN',{month:'short',year:'2-digit'});map[k]=(map[k]||0)+(Number(t.amount)||0);});
     return Object.entries(map).map(([name,amount])=>({name,amount})).slice(-8);
-  },[filtered]);
+  },[expenses]);
   const categoryData=useMemo(()=>{const map={};const showSubcategories=categoryFilter!=='all'&&expenses.some(t=>String(t.subcategory||'').trim());expenses.forEach(t=>{const name=showSubcategories?(String(t.subcategory||'').trim()||'Unspecified'): (t.category||'Other');map[name]=(map[name]||0)+Number(t.amount||0);});return Object.entries(map).map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value);},[expenses,categoryFilter]);
   const categoryChartTitle=categoryFilter!=='all'&&expenses.some(t=>String(t.subcategory||'').trim())?'By subcategory':'By category';
   const categoryChartDescription=categoryChartTitle==='By subcategory'?`Subcategory breakdown for ${categoryFilter}`:'Where your money goes';
@@ -712,7 +716,7 @@ export default function App() {
       </div>
       <CollapsibleSection title="Financial summary" subtitle="Income, expenses and transaction volume" className="dashboard-section"><section className="financial-kpis" aria-label="Financial summary">
         <article className="kpi-card kpi-expense"><div className="kpi-top"><span>Total expenses</span><span className="kpi-icon"><ArrowDownRight size={18}/></span></div><strong>{money(total)}</strong><small><span className="kpi-dot expense-dot"></span>{expenses.length} debit transactions</small></article>
-        <article className="kpi-card kpi-income"><div className="kpi-top"><span>Total income</span><span className="kpi-icon"><ArrowUpRight size={18}/></span></div><strong>{money(income)}</strong><small><span className="kpi-dot income-dot"></span>{filtered.filter(t=>t.type==='income').length} credit transactions</small></article>
+        <article className="kpi-card kpi-income"><div className="kpi-top"><span>Total income</span><span className="kpi-icon"><ArrowUpRight size={18}/></span></div><strong>{money(income)}</strong><small><span className="kpi-dot income-dot"></span>{incomeTransactions.length} credit transactions</small></article>
         <article className={`kpi-card ${income-total>=0?'kpi-positive':'kpi-negative'}`}><div className="kpi-top"><span>Net cash flow</span><span className="kpi-icon"><Activity size={18}/></span></div><strong>{money(income-total)}</strong><small>{income-total>=0?'Income exceeds expenses':'Expenses exceed income'}</small></article>
         <article className="kpi-card kpi-volume"><div className="kpi-top"><span>Transactions</span><span className="kpi-icon"><ReceiptText size={18}/></span></div><strong>{filtered.length.toLocaleString('en-IN')}</strong><small>Across selected filters</small></article>
       </section></CollapsibleSection>
