@@ -102,6 +102,11 @@ export default function App() {
   const [groupDescription,setGroupDescription]=useState('');
   const [groupTargetId,setGroupTargetId]=useState('new');
   const [selectedGroupId,setSelectedGroupId]=useState(null);
+  const [selectedAdvanceId,setSelectedAdvanceId]=useState(null);
+  const [advanceForm,setAdvanceForm]=useState({name:'',assetType:'Land',location:'',seller:'',expectedValue:'',expectedDate:'',notes:'',status:'In progress'});
+  const [advanceTransactionIds,setAdvanceTransactionIds]=useState([]);
+  const [advanceSearch,setAdvanceSearch]=useState('');
+  const [showAdvanceForm,setShowAdvanceForm]=useState(false);
 
   const [showForm,setShowForm] = useState(false);
   const [deleteTarget,setDeleteTarget] = useState(null);
@@ -473,6 +478,44 @@ export default function App() {
     const balance=paid-received;
     return {members,paid,received,net:balance,balance,collectible:Math.max(balance,0),payable:Math.max(-balance,0)};
   }
+  const assetAdvances=Array.isArray(data.assetAdvances)?data.assetAdvances:[];
+  function advanceTotals(advance){
+    const members=data.transactions.filter(t=>(advance.transactionIds||[]).includes(t.id));
+    const paid=members.filter(t=>t.type!=='income').reduce((n,t)=>n+(Number(t.amount)||0),0);
+    const refunded=members.filter(t=>t.type==='income').reduce((n,t)=>n+(Number(t.amount)||0),0);
+    return {members,paid,refunded,outstanding:Math.max(0,paid-refunded),net:paid-refunded};
+  }
+  function openAdvanceForm(){
+    setAdvanceForm({name:'',assetType:'Land',location:'',seller:'',expectedValue:'',expectedDate:'',notes:'',status:'In progress'});
+    setAdvanceTransactionIds([]);setAdvanceSearch('');setShowAdvanceForm(true);setSelectedAdvanceId(null);
+  }
+  async function saveAssetAdvance(e){
+    e.preventDefault();
+    if(!advanceForm.name.trim()){setError('Enter a name for this asset advance.');return;}
+    if(!advanceTransactionIds.length){setError('Link at least one existing payment transaction.');return;}
+    const used=new Set(assetAdvances.flatMap(a=>a.transactionIds||[]));
+    const attach=advanceTransactionIds.filter(id=>!used.has(id));
+    if(!attach.length){setError('Those transactions are already linked to an asset advance.');return;}
+    const record={id:crypto.randomUUID(),...advanceForm,name:advanceForm.name.trim(),location:advanceForm.location.trim(),seller:advanceForm.seller.trim(),expectedValue:Number(advanceForm.expectedValue)||0,notes:advanceForm.notes.trim(),createdAt:new Date().toISOString(),transactionIds:attach};
+    const saved=await save({...data,assetAdvances:[...assetAdvances,record]});
+    if(saved){setShowAdvanceForm(false);setSelectedAdvanceId(record.id);setAdvanceTransactionIds([]);}
+  }
+  async function linkTransactionsToAdvance(advanceId){
+    const used=new Set(assetAdvances.flatMap(a=>a.transactionIds||[]));
+    const attach=advanceTransactionIds.filter(id=>!used.has(id));
+    if(!attach.length){setError('Select at least one unlinked transaction.');return;}
+    const assetAdvancesNext=assetAdvances.map(a=>a.id===advanceId?{...a,transactionIds:[...new Set([...(a.transactionIds||[]),...attach])]}:a);
+    const saved=await save({...data,assetAdvances:assetAdvancesNext});
+    if(saved)setAdvanceTransactionIds([]);
+  }
+  async function updateAssetAdvance(advanceId,patch){
+    const assetAdvancesNext=assetAdvances.map(a=>a.id===advanceId?{...a,...patch}:a);
+    await save({...data,assetAdvances:assetAdvancesNext});
+  }
+  async function unlinkAdvanceTransaction(advanceId,transactionId){
+    const assetAdvancesNext=assetAdvances.map(a=>a.id===advanceId?{...a,transactionIds:(a.transactionIds||[]).filter(id=>id!==transactionId)}:a);
+    await save({...data,assetAdvances:assetAdvancesNext});
+  }
   function changeSort(field){if(sortBy===field)setSortDirection(d=>d==='asc'?'desc':'asc');else{setSortBy(field);setSortDirection(field==='date'||field==='amount'?'desc':'asc');}}
   function sortLabel(field,label){return <button type="button" className="sort-header" onClick={()=>changeSort(field)}>{label}<span>{sortBy===field?(sortDirection==='asc'?'↑':'↓'):'↕'}</span></button>;}
   function clearTransactionFilters(){setQuery('');setMonth('all');setCategoryFilter('all');setTypeFilter('all');setDateFrom('');setDateTo('');setMinAmount('');setMaxAmount('');}
@@ -523,7 +566,7 @@ export default function App() {
   }
   function exportCsv(){const csv=Papa.unparse(data.transactions);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='spendwise-transactions.csv';a.click();URL.revokeObjectURL(a.href);}
   async function logout(){await fetch('/api/auth/logout',{method:'POST'});setUser(null);setData(initial);}
-  const pageTitles={dashboard:"Overview",transactions:"Transactions",import:"Import CSV",groups:"Expense Groups",insights:"AI Insights",agent:"AI Assistant",mapping:"Categorize Other",categories:"Categories"};
+  const pageTitles={dashboard:"Overview",transactions:"Transactions",import:"Import CSV",groups:"Expense Groups",advances:"Asset Advances",insights:"AI Insights",agent:"AI Assistant",mapping:"Categorize Other",categories:"Categories"};
   const navigate=(screen)=>{setActiveScreen(screen);setNavOpen(false);if(screen==="import")setCsvImport(null);};
   return <div className="app-shell premium-shell">
     <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -533,6 +576,7 @@ export default function App() {
         <button type="button" aria-current={activeScreen==="dashboard"?"page":undefined} className={activeScreen==="dashboard"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("dashboard")}><Activity size={17}/>Overview</button>
         <button type="button" aria-current={activeScreen==="transactions"?"page":undefined} className={activeScreen==="transactions"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("transactions")}><ReceiptText size={17}/>Transactions</button>
         <button type="button" aria-current={activeScreen==="groups"?"page":undefined} className={activeScreen==="groups"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("groups")}><WalletCards size={17}/>Expense Groups<span className="sidebar-count">{expenseGroups.length}</span></button>
+        <button type="button" aria-current={activeScreen==="advances"?"page":undefined} className={activeScreen==="advances"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("advances")}><IndianRupee size={17}/>Asset Advances<span className="sidebar-count">{assetAdvances.length}</span></button>
         <button type="button" aria-current={activeScreen==="import"?"page":undefined} className={activeScreen==="import"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("import")}><Upload size={17}/>Import CSV</button>
       </div>
       <div className="sidebar-nav-group"><span className="sidebar-nav-label">INTELLIGENCE</span>
@@ -656,6 +700,36 @@ export default function App() {
           </form>
           <div className="ai-privacy-note"><ShieldCheck size={14}/> Your data is loaded server-side from your private repository. Only the tool results needed to answer your question are sent to OpenAI. This first milestone is read-only; the agent cannot change transactions or budgets.</div>
         </section>
+      </section>}
+      {activeScreen==='advances'&&<section className="asset-advances-page">
+        <div className="welcome"><div><p className="eyebrow">ASSET & CAPITAL TRACKING</p><h1>Asset Advances</h1><p className="muted">Track deposits and staged payments for land or other assets without treating them as everyday spending.</p></div><button className="primary-button" onClick={openAdvanceForm}><Plus size={16}/>New advance</button></div>
+        <div className="advance-overview-grid">
+          <article><small>Total advanced</small><b>{money(assetAdvances.reduce((n,a)=>n+advanceTotals(a).paid,0))}</b></article>
+          <article><small>Refunds received</small><b>{money(assetAdvances.reduce((n,a)=>n+advanceTotals(a).refunded,0))}</b></article>
+          <article><small>Outstanding advances</small><b>{money(assetAdvances.reduce((n,a)=>n+advanceTotals(a).outstanding,0))}</b></article>
+          <article><small>Tracked deals</small><b>{assetAdvances.length}</b></article>
+        </div>
+        {showAdvanceForm&&<section className="panel advance-form-panel"><div className="panel-heading"><div><h2>Create asset advance</h2><p>Link existing transactions. You can add more payments or refunds later.</p></div><button className="secondary-button" type="button" onClick={()=>setShowAdvanceForm(false)}>Cancel</button></div>
+          <form className="advance-form" onSubmit={saveAssetAdvance}>
+            <label>Advance / asset name<input required maxLength="100" placeholder="e.g. Land purchase — Muzaffarpur" value={advanceForm.name} onChange={e=>setAdvanceForm(v=>({...v,name:e.target.value}))}/></label>
+            <label>Asset type<select value={advanceForm.assetType} onChange={e=>setAdvanceForm(v=>({...v,assetType:e.target.value}))}>{['Land','Property','Vehicle','Equipment','Other asset'].map(x=><option key={x}>{x}</option>)}</select></label>
+            <label>Location / description<input maxLength="160" placeholder="Village, plot or property details" value={advanceForm.location} onChange={e=>setAdvanceForm(v=>({...v,location:e.target.value}))}/></label>
+            <label>Seller / recipient<input maxLength="120" placeholder="Seller or broker name" value={advanceForm.seller} onChange={e=>setAdvanceForm(v=>({...v,seller:e.target.value}))}/></label>
+            <label>Expected asset value (₹)<input type="number" min="0" step="0.01" value={advanceForm.expectedValue} onChange={e=>setAdvanceForm(v=>({...v,expectedValue:e.target.value}))} placeholder="Optional"/></label>
+            <label>Expected settlement date<input type="date" value={advanceForm.expectedDate} onChange={e=>setAdvanceForm(v=>({...v,expectedDate:e.target.value}))}/></label>
+            <label className="advance-form-wide">Notes<textarea rows="2" value={advanceForm.notes} onChange={e=>setAdvanceForm(v=>({...v,notes:e.target.value}))} placeholder="Agreement, next instalment, registration details…"/></label>
+            <div className="advance-transaction-picker advance-form-wide"><div className="panel-heading"><div><h3>Link existing transactions</h3><p>Select one or more payments already recorded in Spendwise.</p></div><b>{advanceTransactionIds.length} selected</b></div>
+              <input type="search" placeholder="Search description, payee or category…" value={advanceSearch} onChange={e=>setAdvanceSearch(e.target.value)}/>
+              <div className="advance-transaction-list">{data.transactions.filter(t=>!assetAdvances.some(a=>(a.transactionIds||[]).includes(t.id))).filter(t=>`${t.description||''} ${t.payee||''} ${t.category||''}`.toLowerCase().includes(advanceSearch.toLowerCase())).slice(0,100).map(t=><label className="advance-transaction-option" key={t.id}><input type="checkbox" checked={advanceTransactionIds.includes(t.id)} onChange={e=>setAdvanceTransactionIds(ids=>e.target.checked?[...ids,t.id]:ids.filter(id=>id!==t.id))}/><span><b>{t.description||t.payee||'Transaction'}</b><small>{t.date} · {t.type==='income'?'Refund / money received':'Payment'} · {t.category||'Other'}</small></span><strong>{money(t.amount)}</strong></label>)}</div>
+            </div>
+            <div className="advance-form-actions advance-form-wide"><button type="submit" className="primary-button" disabled={!advanceTransactionIds.length}>Create advance and link {advanceTransactionIds.length} transactions</button></div>
+          </form>
+        </section>}
+        {selectedAdvanceId&&assetAdvances.some(a=>a.id===selectedAdvanceId)?(()=>{const advance=assetAdvances.find(a=>a.id===selectedAdvanceId);const totals=advanceTotals(advance);const linked=new Set(assetAdvances.flatMap(a=>a.transactionIds||[]));const available=data.transactions.filter(t=>!linked.has(t.id)).filter(t=>`${t.description||''} ${t.payee||''} ${t.category||''}`.toLowerCase().includes(advanceSearch.toLowerCase()));return <section className="panel advance-detail-panel"><button className="group-back-button" onClick={()=>{setSelectedAdvanceId(null);setAdvanceTransactionIds([]);setAdvanceSearch('');}}>← All advances</button><div className="advance-detail-heading"><div><span className="group-category-label">{advance.assetType||'Asset'} advance</span><h2>{advance.name}</h2><p>{[advance.location,advance.seller&&`Seller: ${advance.seller}`].filter(Boolean).join(' · ')||'Asset advance details'}</p></div><select aria-label="Advance status" value={advance.status||'In progress'} onChange={e=>updateAssetAdvance(advance.id,{status:e.target.value})}>{['Pending','In progress','Completed','Refunded','Disputed'].map(x=><option key={x}>{x}</option>)}</select></div><div className="advance-overview-grid"><article><small>Total paid</small><b>{money(totals.paid)}</b></article><article><small>Refunds received</small><b>{money(totals.refunded)}</b></article><article><small>Outstanding advance</small><b>{money(totals.outstanding)}</b></article><article><small>Expected asset value</small><b>{advance.expectedValue?money(advance.expectedValue):'—'}</b></article></div><div className="advance-progress"><div><span>Advance recovered / settled</span><b>{totals.paid?Math.round((totals.refunded/totals.paid)*100):0}% refunded</b></div><div className="advance-progress-track"><span style={{width:`${totals.paid?Math.min(100,(totals.refunded/totals.paid)*100):0}%`}}/></div></div>
+          <div className="advance-linked-transactions"><div className="panel-heading"><div><h3>Payment history</h3><p>Original transactions stay unchanged in your transaction ledger.</p></div></div>{totals.members.map(t=><div className="advance-transaction-option" key={t.id}><span><b>{t.description||t.payee||'Transaction'}</b><small>{t.date} · {t.type==='income'?'Refund received':'Advance payment'} · {t.category||'Other'}</small></span><strong className={t.type==='income'?'group-positive':'group-negative'}>{t.type==='income'?'+':'−'}{money(t.amount)}</strong><button className="group-remove-button" title="Unlink transaction" onClick={()=>unlinkAdvanceTransaction(advance.id,t.id)}>×</button></div>)}{!totals.members.length&&<p className="muted">No linked transactions.</p>}</div>
+          <div className="advance-add-transactions"><h3>Link another payment or refund</h3><p className="muted">Select later transactions to keep the advance history up to date.</p><input type="search" placeholder="Search unlinked transactions…" value={advanceSearch} onChange={e=>setAdvanceSearch(e.target.value)}/><div className="advance-transaction-list">{available.slice(0,100).map(t=><label className="advance-transaction-option" key={t.id}><input type="checkbox" checked={advanceTransactionIds.includes(t.id)} onChange={e=>setAdvanceTransactionIds(ids=>e.target.checked?[...ids,t.id]:ids.filter(id=>id!==t.id))}/><span><b>{t.description||t.payee||'Transaction'}</b><small>{t.date} · {t.type==='income'?'Refund / money received':'Payment'}</small></span><strong>{money(t.amount)}</strong></label>)}</div><button className="primary-button" disabled={!advanceTransactionIds.length} onClick={()=>linkTransactionsToAdvance(advance.id)}>Link selected transactions ({advanceTransactionIds.length})</button></div>
+          {advance.notes&&<div className="advance-notes"><b>Notes</b><p>{advance.notes}</p></div>}{advance.expectedDate&&<p className="muted">Expected settlement: {advance.expectedDate}</p>}
+        </section>})():<div className="advance-cards-grid">{assetAdvances.map(advance=>{const totals=advanceTotals(advance);return <button type="button" className="advance-card" key={advance.id} onClick={()=>{setSelectedAdvanceId(advance.id);setAdvanceTransactionIds([]);setAdvanceSearch('');setShowAdvanceForm(false);}}><div className="advance-card-top"><span>{advance.assetType||'Asset'}</span><span className="advance-status">{advance.status||'In progress'}</span></div><h2>{advance.name}</h2><p>{advance.location||advance.seller||'No location or seller added'}</p><div className="advance-card-metrics"><div><small>Total paid</small><b>{money(totals.paid)}</b></div><div><small>Refunded</small><b>{money(totals.refunded)}</b></div><div><small>Outstanding</small><b>{money(totals.outstanding)}</b></div></div><footer>{totals.members.length} linked transactions <span>View details →</span></footer></button>})}{!assetAdvances.length&&<div className="panel groups-empty"><IndianRupee size={30}/><h2>No asset advances tracked yet</h2><p>Create an advance and link the existing payments. Later instalments and refunds can be linked to the same record.</p><button className="primary-button" onClick={openAdvanceForm}>Create your first advance</button></div>}</div>}
       </section>}
       {activeScreen==='groups'&&<section className="groups-page"><div className="welcome"><div><p className="eyebrow">CONNECTED TRANSACTIONS</p><h1>Expense Groups</h1><p className="muted">Bring related payments and reimbursements together without merging original records.</p></div><button className="secondary-button" onClick={()=>setActiveScreen('transactions')}>Select transactions</button></div>
       {(()=>{const summary=expenseGroups.map(group=>groupTotals(group)).reduce((a,t)=>({paid:a.paid+t.paid,received:a.received+t.received,balance:a.balance+t.balance,collectible:a.collectible+t.collectible,payable:a.payable+t.payable}),{paid:0,received:0,balance:0,collectible:0,payable:0});return <div className="group-settlement-summary"><div className="group-settlement-heading"><div><span>OVERALL SETTLEMENT</span><h2>Where things stand</h2><p>Combined position across all your expense groups</p></div><span className="group-summary-count">{expenseGroups.length} groups</span></div><div className="group-settlement-metrics"><div><small>Total paid by you</small><b>{money(summary.paid)}</b></div><div><small>Money received</small><b className="group-positive">{money(summary.received)}</b></div><div className="group-collect-card"><small>Others owe you</small><b>{money(summary.collectible)}</b></div><div className="group-pay-card"><small>You owe</small><b>{money(summary.payable)}</b></div></div><p className="group-settlement-note">Directional estimate based on payments and money received recorded in each group. It does not calculate individual shares or equal splits.</p></div>})()}
