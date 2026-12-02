@@ -81,15 +81,19 @@ export default function App() {
   const [syncing,setSyncing] = useState(false);
   const [error,setError] = useState('');
   const [query,setQuery] = useState('');
-  const [month,setMonth] = useState('all');
-  const [categoryFilter,setCategoryFilter] = useState('all');
-  const [typeFilter,setTypeFilter] = useState('all');
-  const [dateFrom,setDateFrom] = useState('');
-  const [dateTo,setDateTo] = useState('');
-  const [minAmount,setMinAmount] = useState('');
-  const [maxAmount,setMaxAmount] = useState('');
-  const [sortBy,setSortBy] = useState('date');
-  const [sortDirection,setSortDirection] = useState('desc');
+  const transactionFilterPreferenceKey='spendwise.transactionFilters.v1';
+  function readTransactionFilterPreferences(){try{return JSON.parse(localStorage.getItem(transactionFilterPreferenceKey)||'{}')||{};}catch{return {};}}
+  const [savedFilterPreferences] = useState(()=>readTransactionFilterPreferences());
+  const currentMonthLabel=monthKey(localDate());
+  const [month,setMonth] = useState(()=>savedFilterPreferences.month??currentMonthLabel);
+  const [categoryFilter,setCategoryFilter] = useState(()=>savedFilterPreferences.categoryFilter??'all');
+  const [typeFilter,setTypeFilter] = useState(()=>savedFilterPreferences.typeFilter??'all');
+  const [dateFrom,setDateFrom] = useState(()=>savedFilterPreferences.dateFrom??'');
+  const [dateTo,setDateTo] = useState(()=>savedFilterPreferences.dateTo??'');
+  const [minAmount,setMinAmount] = useState(()=>savedFilterPreferences.minAmount??'');
+  const [maxAmount,setMaxAmount] = useState(()=>savedFilterPreferences.maxAmount??'');
+  const [sortBy,setSortBy] = useState(()=>savedFilterPreferences.sortBy??'date');
+  const [sortDirection,setSortDirection] = useState(()=>savedFilterPreferences.sortDirection??'desc');
   const [transactionPage,setTransactionPage] = useState(1);
   const [selectedTransactionIds,setSelectedTransactionIds]=useState([]);
   const [groupDialogOpen,setGroupDialogOpen]=useState(false);
@@ -397,7 +401,7 @@ export default function App() {
     save({...data,categoryMappings,transactions});
     if(editingMappingId===id){setEditingMappingId(null);setMapping({payee:'',category:'Other',subcategory:'',effectiveFrom:'',effectiveTo:''});}
   }
-  const months=useMemo(()=>['all',...Array.from(new Set(data.transactions.map(t=>monthKey(t.date)))).filter(x=>x!=='Unknown')],[data.transactions]);
+  const months=useMemo(()=>['all',...Array.from(new Set([monthKey(localDate()),...data.transactions.map(t=>monthKey(t.date))])).filter(x=>x!=='Unknown')],[data.transactions]);
   const filtered=useMemo(()=>{
     const rows=data.transactions.filter(t=>(month==='all'||monthKey(t.date)===month)
       &&(categoryFilter==='all'||t.category===categoryFilter)
@@ -415,6 +419,7 @@ export default function App() {
     });
   },[data.transactions,month,categoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,query,sortBy,sortDirection]);
   useEffect(()=>{setTransactionPage(1);},[query,month,categoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,sortBy,sortDirection]);
+  useEffect(()=>{try{localStorage.setItem(transactionFilterPreferenceKey,JSON.stringify({month,categoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,sortBy,sortDirection}));}catch{}},[month,categoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,sortBy,sortDirection]);
   const transactionSummary=useMemo(()=>{const expenses=filtered.filter(t=>t.type!=='income').reduce((sum,t)=>sum+(Number(t.amount)||0),0);const income=filtered.filter(t=>t.type==='income').reduce((sum,t)=>sum+(Number(t.amount)||0),0);return {expenses,income,net:income-expenses};},[filtered]);
   const transactionPageSize=20;
   const transactionPageCount=Math.max(1,Math.ceil(filtered.length/transactionPageSize));
@@ -427,8 +432,8 @@ export default function App() {
   function persistTransactionColumnPreferences(api){try{localStorage.setItem(transactionColumnPreferenceKey,JSON.stringify(getTransactionColumnVisibility(api)));}catch{}}
   function applyTransactionColumnPreferences(api){const prefs=readTransactionColumnPreferences();if(Object.keys(prefs).length)api.applyColumnState({state:transactionColumnOptions.map(c=>({colId:c.key,hide:prefs[c.key]===false})),defaultState:{}});setColumnVisibility(getTransactionColumnVisibility(api));}
   function updateGridAggregate(api){if(!api)return;const rows=[];api.forEachNodeAfterFilter(node=>{if(!node.rowPinned&&node.data)rows.push(node.data);});const debit=rows.filter(t=>t.type!=='income').reduce((s,t)=>s+(Number(t.amount)||0),0);const credit=rows.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);setGridAggregate({count:rows.length,debit,credit,net:debit-credit});}
-  function setTransactionColumnVisible(key,visible){if(!transactionGridApi)return;transactionGridApi.setColumnVisible(key,visible);syncTransactionColumnVisibility(transactionGridApi);}
-  function setAllTransactionColumnsVisible(visible){if(!transactionGridApi)return;transactionGridApi.setColumnsVisible(transactionColumnOptions.map(c=>c.key),visible);syncTransactionColumnVisibility(transactionGridApi);}
+  function setTransactionColumnVisible(key,visible){if(!transactionGridApi)return;transactionGridApi.setColumnsVisible([key],visible);setColumnVisibility(current=>{const next={...current,[key]:visible};try{localStorage.setItem(transactionColumnPreferenceKey,JSON.stringify(next));}catch{}return next;});}
+  function setAllTransactionColumnsVisible(visible){if(!transactionGridApi)return;const keys=transactionColumnOptions.filter(c=>!['select','actions'].includes(c.key)).map(c=>c.key);transactionGridApi.setColumnsVisible(keys,visible);setColumnVisibility(current=>{const next={...current,...Object.fromEntries(keys.map(key=>[key,visible]))};try{localStorage.setItem(transactionColumnPreferenceKey,JSON.stringify(next));}catch{}return next;});}
   const transactionColumns=useMemo(()=>[
     {headerName:'',colId:'select',width:50,minWidth:50,maxWidth:50,sortable:false,filter:false,resizable:false,pinned:'left',cellRenderer:p=><input className="transaction-select-checkbox" type="checkbox" aria-label="Select transaction" checked={selectedTransactionIds.includes(p.data.id)} onChange={()=>toggleTransactionSelection(p.data.id)}/>},
     {headerName:'Date',field:'date',flex:1,minWidth:92,filter:'agDateColumnFilter',valueFormatter:p=>p.value?new Date(p.value+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):''},
