@@ -65,7 +65,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('create, edit and delete a transaction', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add expense' }).click();
+  await page.getByRole('button', { name: 'Add transaction' }).click();
 
   await page.getByRole('textbox', { name: 'Transaction description' }).fill('QA coffee purchase');
   await page.getByRole('textbox', { name: 'Payee or merchant' }).fill('QA Coffee Shop');
