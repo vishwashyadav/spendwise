@@ -179,6 +179,7 @@ test('PhonePe CSV import detects duplicates before saving and excludes them by d
   await page.getByRole('button', { name: 'Import 1 selected' }).click();
 
   await expect(page.getByText(/Imported 1 transactions; 1 excluded \(1 detected duplicates\)\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Transactions' }).first().click();
   await expect(page.locator('.minimal-transactions-footer')).toContainText('46 transactions');
 
   await page.getByRole('button', { name: 'Import CSV' }).first().click();
@@ -191,5 +192,6 @@ test('PhonePe CSV import detects duplicates before saving and excludes them by d
   await page.getByRole('button', { name: 'Check duplicates' }).click();
   await expect(page.getByText(/2 transactions · 0 new · 2 duplicates · 0 selected/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Import 0 selected' })).toBeVisible();
+  await page.getByRole('button', { name: 'Transactions' }).first().click();
   await expect(page.locator('.minimal-transactions-footer')).toContainText('46 transactions');
 });
