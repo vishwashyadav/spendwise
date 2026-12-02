@@ -116,3 +116,28 @@ test('pagination and CSV export work with multiple pages of data', async ({ page
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.csv$/i);
 });
+
+
+test('group selected transactions without merging their original records', async ({ page }) => {
+  const first = page.locator('.ag-row').filter({ hasText: 'Demo transaction 1' }).first();
+  const second = page.locator('.ag-row').filter({ hasText: 'Demo transaction 2' }).first();
+  await first.getByRole('checkbox').check();
+  await second.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Group', exact: true }).click();
+
+  await expect(page.getByRole('heading', { name: 'Group transactions' })).toBeVisible();
+  await page.getByLabel('Group name').fill('QA shared tickets');
+  await page.getByLabel('Description (optional)').fill('Tickets purchased for friends');
+  await page.getByRole('button', { name: 'Save group' }).click();
+
+  await expect(page.getByRole('heading', { name: 'QA shared tickets' })).toBeVisible();
+  await expect(page.getByText('2 records')).toBeVisible();
+  await expect(page.getByText('Demo transaction 1')).toBeVisible();
+  await expect(page.getByText('Demo transaction 2')).toBeVisible();
+
+  await page.getByRole('button', { name: '← All groups' }).click();
+  await expect(page.getByRole('heading', { name: 'QA shared tickets' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Transactions' }).first().click();
+  await expect(page.locator('.minimal-transactions-footer')).toContainText('45 transactions');
+});
