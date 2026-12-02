@@ -18,7 +18,7 @@ test('mobile bottom navigation leaves the final page content reachable',async ({
   await expect(nav).toBeVisible();
   await footer.scrollIntoViewIfNeeded();
   const geometry=await page.evaluate(()=>{
-    const f=document.querySelector('footer:last-of-type');
+    const f=Array.from(document.querySelectorAll('footer')).at(-1);
     const n=document.querySelector('.mobile-bottom-nav');
     const fr=f.getBoundingClientRect(), nr=n.getBoundingClientRect();
     return {footerBottom:fr.bottom,navTop:nr.top,viewportHeight:innerHeight,scrollHeight:document.documentElement.scrollHeight};
