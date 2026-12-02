@@ -9,3 +9,19 @@ const screens=[['Overview','Spending at a glance','dashboard'],['Transactions','
 test('capture every desktop screen with dummy data',async ({page})=>{await page.setViewportSize({width:1440,height:1000});for(const item of screens){await page.getByRole('button',{name:new RegExp('^'+item[0])}).first().click();await page.waitForTimeout(350);await page.screenshot({path:'artifacts/screenshots/desktop-'+item[2]+'.png',fullPage:true});await expect(page.locator('main')).toBeVisible();if(item[2]==='insights')await expect(page.getByRole('heading',{name:'Ask your money a question'})).toBeVisible();if(item[2]==='import')await expect(page.getByRole('heading',{name:'Bring your PhonePe history into Spendwise'})).toBeVisible();}});
 test('capture primary mobile screens and check horizontal overflow',async ({page})=>{await page.setViewportSize({width:390,height:844});for(const item of [['Home','Spending at a glance','dashboard'],['Activity','Transactions','transactions'],['Groups','Expense Groups','groups']]){await page.getByRole('button',{name:new RegExp('^'+item[0])}).last().click();await expect(page.getByRole('heading',{name:item[1]}).first()).toBeVisible();await page.waitForTimeout(250);await page.screenshot({path:'artifacts/screenshots/mobile-'+item[2]+'.png',fullPage:true});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth);expect(overflow,'Horizontal overflow on '+item[2]).toBeFalsy();}});
 test('transaction search, advanced filters and column menu are interactive',async ({page})=>{await page.getByRole('button',{name:'Transactions'}).first().click();await expect(page.locator('.minimal-transactions-grid')).toBeVisible();await page.getByRole('searchbox',{name:'Search transactions'}).fill('Swiggy');await page.getByRole('button',{name:'Advanced filters'}).click();await expect(page.getByText('Advanced filters')).toBeVisible();await page.getByRole('button',{name:'Columns'}).click();await expect(page.locator('.column-picker-menu')).toBeVisible();await expect(page.locator('.column-picker-option input').first()).toBeChecked();await page.getByRole('button',{name:'Hide all'}).click();await expect(page.locator('.column-picker-option input').first()).not.toBeChecked();await page.getByRole('button',{name:'Show all'}).click();await expect(page.locator('.column-picker-option input').first()).toBeChecked();await page.screenshot({path:'artifacts/screenshots/transactions-controls.png',fullPage:true});});
+
+test('mobile bottom navigation leaves the final page content reachable',async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Groups'}).last().click();
+  const footer=page.locator('footer').last();
+  const nav=page.locator('.mobile-bottom-nav');
+  await expect(nav).toBeVisible();
+  await footer.scrollIntoViewIfNeeded();
+  const geometry=await page.evaluate(()=>{
+    const f=document.querySelector('footer:last-of-type');
+    const n=document.querySelector('.mobile-bottom-nav');
+    const fr=f.getBoundingClientRect(), nr=n.getBoundingClientRect();
+    return {footerBottom:fr.bottom,navTop:nr.top,viewportHeight:innerHeight,scrollHeight:document.documentElement.scrollHeight};
+  });
+  expect(geometry.footerBottom,'Footer should be above the fixed bottom navigation').toBeLessThanOrEqual(geometry.navTop);
+});
