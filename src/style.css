@@ -1140,3 +1140,101 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
  .kpi-card>strong{font-size:19px}
  .kpi-card>small{font-size:9px}
 }
+
+
+/* Milestone 2 — transaction workspace and mobile-first activity cards */
+.transactions-page-panel{overflow:visible}
+.transactions-page-panel>.panel-heading.transaction-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:4px 2px 18px;margin-bottom:16px}
+.transactions-page-panel .transaction-heading h2{font-size:18px;letter-spacing:-.035em}
+.transactions-page-panel .transaction-heading p{max-width:560px;line-height:1.55}
+.transactions-page-panel .action-row{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.transactions-page-panel .action-row>*{min-height:40px;border-radius:9px}
+.transactions-page-panel .upload-button{display:inline-flex;align-items:center;gap:8px}
+.transactions-page-panel .entry-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:16px;margin:0 0 16px;border:1px solid #e7edf2;border-radius:12px;background:#f8fafc}
+.transactions-page-panel .entry-form input,.transactions-page-panel .entry-form select{width:100%;min-width:0;min-height:42px;border:1px solid #dfe7ee;border-radius:8px;background:#fff;padding:0 11px;color:#42586c;font:inherit;font-size:12px}
+.transactions-page-panel .entry-form button{min-height:42px;border-radius:8px}
+.transactions-page-panel .transaction-group-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 15px;border:1px solid #e6edf2;border-radius:11px;background:#f8fafc;margin:0 0 13px}
+.transactions-page-panel .transaction-group-toolbar>div{display:grid;gap:4px}
+.transactions-page-panel .transaction-group-toolbar small{font-size:11px}
+.transactions-page-panel .transaction-group-toolbar .primary-button{min-height:39px;border-radius:8px}
+.transactions-page-panel .table-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 12px;color:#718396;font-size:11px}
+.transactions-page-panel .column-picker-menu{z-index:35;border:1px solid #e1e8ef;border-radius:12px;box-shadow:0 16px 40px rgba(26,47,67,.15)}
+.transactions-page-panel .spendwise-grid{overflow:hidden;border:1px solid #e6ebf0;border-radius:11px}
+.transactions-page-panel .transaction-mobile-list{display:none}
+.csv-mapper{border:1px solid #e3eaf0;border-radius:14px;background:#fbfcfd}
+.csv-mapper-head{align-items:flex-start}
+.csv-mapper-head h3{color:#20384d;font-size:16px;letter-spacing:-.025em}
+.mapper-help{color:#687d90;font-size:12px;line-height:1.65}
+.mapper-field span{color:#536a7e;font-size:11px;font-weight:700}
+.mapper-field select,.payee-category-row select,.mapper-preview select{min-height:40px;border-color:#dce5ed;border-radius:8px;background:#fff;color:#40566a;font-size:12px}
+.payee-category-map{margin-top:18px;padding:16px;border:1px solid #e5ebf0;border-radius:12px;background:#fff}
+.payee-category-map h4{margin:0 0 5px;color:#28435b;font-size:13px}
+.payee-category-map>p{color:#7b8b99;font-size:11px;line-height:1.5}
+.payee-category-row{padding:10px 0;border-bottom:1px solid #edf1f4}
+.payee-category-row>span{color:#435a6f;font-size:12px;font-weight:650}
+.mapper-preview{margin-top:16px}
+.duplicate-review{overflow:hidden;border:1px solid #e5ebf0;border-radius:12px;background:#fff}
+.duplicate-review>.panel-heading{padding:15px 15px 10px}
+.duplicate-review .table-scroll{max-width:100%;overflow:auto;border-top:1px solid #edf1f4}
+.duplicate-review table{min-width:760px;border-collapse:separate;border-spacing:0;font-size:11px}
+.duplicate-review th{position:sticky;top:0;z-index:1;background:#f5f8fa;color:#607589;font-size:10px;letter-spacing:.04em}
+.duplicate-review td,.duplicate-review th{padding:10px 12px;border-bottom:1px solid #edf1f4;vertical-align:middle}
+.duplicate-review tr:hover td{background:#f8fafb}
+.duplicate-review td select{min-width:125px}
+.duplicate-status,.new-status{display:inline-flex;align-items:center;padding:4px 8px;border-radius:20px;font-size:10px;font-weight:700}
+.duplicate-status{background:#fff4e5;color:#94621c}
+.new-status{background:#eaf5ef;color:#28734f}
+.mapper-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.mapper-actions button{min-height:40px;border-radius:9px}
+.transaction-mobile-card{display:grid;gap:10px;padding:13px;border:1px solid #e7edf2;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(26,47,67,.025)}
+.transaction-mobile-main{display:grid;grid-template-columns:22px 36px minmax(0,1fr) auto;align-items:center;gap:9px}
+.transaction-mobile-icon{display:grid;width:35px;height:35px;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--transaction-accent) 11%,white);color:var(--transaction-accent);font-size:12px;font-weight:750}
+.transaction-mobile-copy{display:grid;min-width:0;gap:3px}
+.transaction-mobile-copy b{overflow:hidden;color:#2a4156;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.transaction-mobile-copy span{overflow:hidden;color:#62788b;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.transaction-mobile-copy small{overflow:hidden;color:#8a98a6;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.transaction-mobile-main>strong{font-size:12px;font-weight:750;white-space:nowrap}
+.transaction-mobile-actions{display:flex;justify-content:flex-end;gap:7px;padding-top:9px;border-top:1px solid #edf1f4}
+.transaction-mobile-actions .secondary-button{min-height:33px;padding:0 12px;border-radius:8px;font-size:10px}
+.transaction-mobile-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 2px 2px;color:#778899;font-size:10px}
+.transaction-mobile-pagination>div{display:flex;align-items:center;gap:8px}
+.transaction-mobile-pagination b{color:#51677b;font-size:10px;white-space:nowrap}
+.transaction-mobile-pagination button{min-height:34px;padding:0 10px;border-radius:8px;font-size:10px}
+.transaction-mobile-pagination button:disabled{opacity:.45;cursor:not-allowed}
+.mobile-transactions-empty{padding:24px 12px;text-align:center;color:#81909f;font-size:12px}
+@media(max-width:760px){
+ .transactions-page-panel{padding:14px!important}
+ .transactions-page-panel>.panel-heading.transaction-heading{align-items:stretch;flex-direction:column;padding-bottom:14px}
+ .transactions-page-panel .transaction-heading .action-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ .transactions-page-panel .transaction-heading .upload-button{grid-column:1/-1;justify-content:center}
+ .transactions-page-panel .transaction-heading .action-row>button{justify-content:center}
+ .transactions-page-panel .entry-form{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+ .transactions-page-panel .entry-form input,.transactions-page-panel .entry-form select{font-size:11px}
+ .transactions-page-panel .transaction-group-toolbar{align-items:stretch;flex-direction:column}
+ .transactions-page-panel .transaction-group-toolbar .primary-button{width:100%;justify-content:center}
+ .transactions-page-panel .transaction-grid-tools,.transactions-page-panel .spendwise-grid{display:none!important}
+ .transactions-page-panel .transaction-mobile-list{display:grid!important;gap:9px}
+ .transactions-page-panel .transaction-mobile-pagination{display:flex!important}
+ .transactions-page-panel .transaction-filter-toggle{width:100%;justify-content:center}
+ .transactions-page-panel .transaction-page-filters{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .transactions-page-panel .transaction-page-filters .filter-search{grid-column:1/-1}
+ .transactions-page-panel .transaction-page-filters>label{min-width:0}
+ .transactions-page-panel .transaction-page-filters input,.transactions-page-panel .transaction-page-filters select{min-width:0;width:100%}
+ .csv-mapper{padding:12px}
+ .csv-mapper-head{gap:10px}
+ .payee-category-map{padding:12px}
+ .duplicate-review>.panel-heading{align-items:flex-start;flex-direction:column;gap:10px}
+ .duplicate-review>.panel-heading button{width:100%}
+ .duplicate-review .table-scroll{max-height:55vh}
+ .mapper-actions{display:grid;grid-template-columns:1fr}
+ .mapper-actions button{width:100%}
+}
+@media(max-width:420px){
+ .transactions-page-panel .entry-form{grid-template-columns:minmax(0,1fr)}
+ .transaction-mobile-main{grid-template-columns:20px 32px minmax(0,1fr) auto;gap:7px}
+ .transaction-mobile-icon{width:32px;height:32px}
+ .transaction-mobile-main>strong{font-size:11px}
+ .transaction-mobile-copy b{font-size:11px}
+ .transaction-mobile-pagination{align-items:flex-start;flex-direction:column}
+ .transaction-mobile-pagination>div{width:100%;justify-content:space-between}
+}
