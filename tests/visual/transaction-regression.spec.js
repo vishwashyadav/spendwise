@@ -119,10 +119,15 @@ test('pagination and CSV export work with multiple pages of data', async ({ page
 
 
 test('group selected transactions without merging their original records', async ({ page }) => {
-  const first = page.locator('.ag-row').filter({ hasText: 'Demo transaction 1' }).first();
-  const second = page.locator('.ag-row').filter({ hasText: 'Demo transaction 2' }).first();
-  await first.getByRole('checkbox').check();
-  await second.getByRole('checkbox').check();
+  // Use the first two currently visible rows; the grid is sorted by date and
+  // the first seeded IDs are not necessarily on the first pagination page.
+  const rows = page.locator('.minimal-transactions-grid .ag-row');
+  await expect(rows).toHaveCount(20);
+  const firstDescription = (await rows.nth(0).locator('[col-id="description"]').innerText()).trim();
+  const secondDescription = (await rows.nth(1).locator('[col-id="description"]').innerText()).trim();
+
+  await rows.nth(0).locator('input.transaction-select-checkbox').check();
+  await rows.nth(1).locator('input.transaction-select-checkbox').check();
   await page.getByRole('button', { name: 'Group', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Group transactions' })).toBeVisible();
@@ -132,8 +137,8 @@ test('group selected transactions without merging their original records', async
 
   await expect(page.getByRole('heading', { name: 'QA shared tickets' })).toBeVisible();
   await expect(page.getByText('2 records')).toBeVisible();
-  await expect(page.getByText('Demo transaction 1')).toBeVisible();
-  await expect(page.getByText('Demo transaction 2')).toBeVisible();
+  await expect(page.getByText(firstDescription, { exact: true })).toBeVisible();
+  await expect(page.getByText(secondDescription, { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: '← All groups' }).click();
   await expect(page.getByRole('heading', { name: 'QA shared tickets' })).toBeVisible();
