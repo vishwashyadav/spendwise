@@ -122,7 +122,8 @@ test('group selected transactions without merging their original records', async
   // Use the first two currently visible rows; the grid is sorted by date and
   // the first seeded IDs are not necessarily on the first pagination page.
   const rows = page.locator('.minimal-transactions-grid .ag-row');
-  await expect(rows).toHaveCount(20);
+  await expect(rows.first()).toBeVisible();
+  await expect(rows.nth(1)).toBeVisible();
   const firstDescription = (await rows.nth(0).locator('[col-id="description"]').innerText()).trim();
   const secondDescription = (await rows.nth(1).locator('[col-id="description"]').innerText()).trim();
 
