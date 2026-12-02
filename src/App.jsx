@@ -171,7 +171,7 @@ export default function App() {
     try {
       const res=await fetch('/api/data',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});
       if(res.status===401) throw new Error('Your session expired. Sign in again.');
-      if(!res.ok) { const j=await res.json().catch(()=>({})); throw new Error(j.error||'Sync failed.'); }
+      if(!res.ok) { const j=await res.json().catch(()=>({})); const detail=j.details?String(j.details):''; throw new Error([j.error||'Sync failed.',detail&&detail!==j.error?detail:'',j.githubStatus?'GitHub status: '+j.githubStatus:''].filter(Boolean).join(' ')); }
       return true;
     } catch(e) { setError(e.message); return false; }
     finally { setSyncing(false); }
