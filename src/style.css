@@ -8,6 +8,15 @@
 .mapper-preview{padding:18px;border:1px solid #eeedf4;border-radius:13px;background:#fff;margin:0 0 18px}.mapper-preview>b{display:block;font:800 13px Manrope,sans-serif;color:#38364e;margin-bottom:12px}.mapper-preview .table-scroll{border:1px solid #f0eff5;border-radius:9px}.mapper-preview table{min-width:620px}.mapper-preview th{background:#faf9fd;padding:12px;font-size:10px}.mapper-preview td{padding:12px;font-size:11px}.mapper-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:4px}.mapper-actions .primary-button,.mapper-actions .secondary-button{min-height:42px;padding-left:18px;padding-right:18px}.csv-mapper .icon-button{width:36px;height:36px;display:grid;place-items:center;font-size:17px}
 @media(max-width:900px){.mapper-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.csv-mapper{padding:16px;margin:14px 0;border-radius:14px}.csv-mapper-head h3{font-size:17px}.mapper-grid,.payee-category-list{grid-template-columns:1fr}.payee-category-row select{width:48%}.mapper-actions{flex-direction:column-reverse}.mapper-actions button{width:100%;min-height:44px}}
 
+/* Search field for bulk uncategorized-description review */
+.other-mapping-search{display:flex;align-items:center;gap:10px;width:100%;min-width:0;min-height:48px;margin:0 0 14px;padding:0 13px;border:1px solid #dfe6ef;border-radius:11px;background:#fbfcfe;color:#7b8da0}
+.other-mapping-search:focus-within{border-color:#8aa9c4;background:#fff;box-shadow:0 0 0 3px rgba(49,95,134,.09)}
+.other-mapping-search input{flex:1 1 auto;width:100%;min-width:0;height:44px;padding:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent;color:#263d53;font:inherit;font-size:13px}
+.other-mapping-search input::placeholder{color:#9aa8b7}
+.other-mapping-search>button{flex:0 0 auto;min-height:30px;padding:0 9px;border:1px solid #e1e7ef;border-radius:7px;background:#fff;color:#536b83;font-size:11px}
+.other-mapping-search>span{flex:0 0 auto;color:#7d8da0;font-size:11px;white-space:nowrap}
+@media(max-width:640px){.other-mapping-search{gap:8px;padding:0 10px}.other-mapping-search>span{font-size:10px}}
+ 
 /* Responsive uncategorized transaction review */
 .review-other-panel{width:100%;min-width:0;overflow:hidden;padding:clamp(14px,2.2vw,26px)}
 .review-other-panel .panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
