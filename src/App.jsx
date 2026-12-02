@@ -17,7 +17,9 @@ const initial = { transactions: [], rules: {}, schemaVersion: 1 };
 function extractCounterparty(description) {
   const text=String(description||'').trim();
   const match=text.match(/^(?:paid\s+to|received\s+from)\s+(.+?)\s*$/i);
-  return match?match[1].trim():'';
+  if(match)return match[1].trim();
+  const service=text.match(/^paid\s*[-–:]\s*(.+?)\s*$/i);
+  return service?service[1].trim():'';
 }
 function categoryForTransaction(transaction, mappings, legacyRules={}) {
   const haystack=`${transaction.payee||''} ${transaction.description||''}`.toLowerCase();
