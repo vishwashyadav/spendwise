@@ -1404,7 +1404,7 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 .minimal-transactions-grid .ag-row-hover{background:#fafbff}
 .minimal-transactions-grid .ag-cell{display:flex;align-items:center}
 .minimal-transactions-grid .ag-paging-panel{display:none}
-.grid-row-actions{display:flex;align-items:center;justify-content:center;gap:5px;width:100%}
+.grid-row-actions{display:flex;align-items:center;justify-content:flex-start;gap:5px;width:100%;padding:0 4px}
 .grid-row-action{border:1px solid #e7eaf0;border-radius:7px;background:#fff;color:#52677d;padding:6px 8px;font:600 10px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
 .grid-row-action:hover{border-color:#c9c3f6;background:#f7f5ff;color:#6256bd}
 .grid-row-action.danger{color:#bd5555}
