@@ -74,18 +74,20 @@ test('create, edit and delete a transaction', async ({ page }) => {
 
   const createdRow = page.locator('.ag-row').filter({ hasText: 'QA coffee purchase' }).first();
   await expect(createdRow).toBeVisible();
-  await expect(createdRow).toContainText('275');
-
   await createdRow.locator('details summary').click();
   await page.getByRole('button', { name: 'Edit transaction' }).click();
   await expect(page.getByRole('heading', { name: 'Edit transaction' })).toBeVisible();
+  await expect(page.getByLabel('Amount (₹)', { exact: true })).toHaveValue('275');
   await page.getByLabel('Description', { exact: true }).fill('QA coffee purchase edited');
   await page.getByLabel('Amount (₹)', { exact: true }).fill('325');
   await page.getByRole('button', { name: 'Save changes' }).click();
 
   const editedRow = page.locator('.ag-row').filter({ hasText: 'QA coffee purchase edited' }).first();
   await expect(editedRow).toBeVisible();
-  await expect(editedRow).toContainText('325');
+  await editedRow.locator('details summary').click();
+  await page.getByRole('button', { name: 'Edit transaction' }).click();
+  await expect(page.getByLabel('Amount (₹)', { exact: true })).toHaveValue('325');
+  await page.getByRole('button', { name: 'Close' }).click();
 
   await editedRow.locator('details summary').click();
   await page.getByRole('button', { name: 'Delete transaction' }).click();
