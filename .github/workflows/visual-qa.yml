@@ -16,8 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-      - run: npm ci
+      - run: npm install
       - run: npm install --no-save @playwright/test
       - run: npx playwright install --with-deps chromium
       - run: mkdir -p artifacts/screenshots
