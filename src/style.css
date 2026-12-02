@@ -1354,3 +1354,15 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
  .expense-group-card{transition:none}
  .expense-group-card:hover{transform:none}
 }
+
+
+/* Accessibility refinement — clear current-page and keyboard states */
+.topbar-page-heading{margin:0;color:#1b3044;font-size:21px;font-weight:750;letter-spacing:-.04em}
+@media(max-width:760px){.topbar-page-heading{font-size:19px}}
+.premium-shell .sidebar-link[aria-current="page"]{background:#edf3f8;border-color:#d8e5ef;color:#244f73;font-weight:750}
+.premium-shell .sidebar-link[aria-current="page"] svg{color:#315f86}
+.premium-shell :where(button,a,input,select,textarea):focus-visible{outline:3px solid #245f91;outline-offset:3px;box-shadow:0 0 0 2px #fff}
+.premium-shell .mobile-nav-item,.premium-shell .mobile-nav-add{min-height:48px}
+.premium-shell .sidebar-link{min-height:44px}
+.premium-shell .transaction-select-checkbox{width:20px;height:20px;accent-color:#315f86}
+@media(prefers-reduced-motion:reduce){.premium-shell *,.premium-shell *::before,.premium-shell *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
