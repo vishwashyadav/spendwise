@@ -544,10 +544,9 @@ export default function App() {
         <div className="auth-actions"><span className="sync-state">{syncing?<RefreshCw size={14} className="spin"/>:<ShieldCheck size={14}/>}<span>{syncing?"Syncing":user?"Private sync":"Not signed in"}</span></span><button type="button" className="primary-button topbar-add-button" onClick={()=>{setActiveScreen("transactions");setShowForm(true);}}><Plus size={16}/>Add transaction</button></div>
       </header>
       {error&&<div className="global-notice" role="status">{error}</div>}
-      {navOpen&&<div className="mobile-more-menu" role="menu"><button type="button" onClick={()=>navigate("import")}>Import CSV</button><button type="button" onClick={()=>navigate("insights")}>AI Insights</button><button type="button" onClick={()=>navigate("agent")}>AI Assistant</button><button type="button" onClick={()=>navigate("mapping")}>Categorize Other</button><button type="button" onClick={()=>navigate("categories")}>Manage Categories</button></div>}
+      {navOpen&&<div className="mobile-more-menu" aria-label="More navigation options"><button type="button" onClick={()=>navigate("import")}>Import CSV</button><button type="button" onClick={()=>navigate("insights")}>AI Insights</button><button type="button" onClick={()=>navigate("agent")}>AI Assistant</button><button type="button" onClick={()=>navigate("mapping")}>Categorize Other</button><button type="button" onClick={()=>navigate("categories")}>Manage Categories</button></div>}
     <main id="main-content" className={`main ${activeScreen==="import"?"import-mode":activeScreen==="mapping"?"mapping-mode":activeScreen==="transactions"?"transactions-mode":activeScreen==="insights"?"insights-mode":activeScreen==="agent"?"agent-mode":activeScreen==="groups"?"groups-mode":"dashboard-mode"}`}>
       {activeScreen==='dashboard'&&<><div className="welcome"><div><p className="eyebrow">YOUR MONEY OVERVIEW</p><h1>Spending at a glance</h1><p className="muted">Charts and transactions update together using the filters below.</p></div><button className="secondary-button" onClick={refresh}><RefreshCw size={15}/> Refresh</button></div>
-      {error&&<div className="notice">{error}</div>}
       {!user&&<div className="login-banner"><ShieldCheck size={20}/><div><b>Your data stays private</b><p>Sign in with the authorized GitHub account to load and sync your private data repository.</p></div><a href="/api/auth/login">Continue with GitHub →</a></div>}
       <div className="mobile-filter-search"><Search size={17}/><input placeholder="Search payee, category..." value={query} onChange={e=>setQuery(e.target.value)}/><button type="button" onClick={()=>setShowMobileFilters(true)}><SlidersHorizontal size={16}/> Filters</button></div>
       <button type="button" className="mobile-filter-toggle secondary-button" aria-expanded={showMobileFilters} onClick={()=>setShowMobileFilters(v=>!v)}><SlidersHorizontal size={16}/>{showMobileFilters?'Hide filters':'Show filters'}<ChevronDown size={15} className={showMobileFilters?'chevron-open':''}/></button>
@@ -675,10 +674,10 @@ export default function App() {
       <footer>Spendwise · Private data stored in your GitHub repository · <a href="https://github.com/vishwashyadav/spendwise-data" target="_blank" rel="noreferrer">Data repository</a></footer>
     </main>
     <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-      <button type="button" className={activeScreen==="dashboard"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("dashboard")}><Activity size={19}/><span>Home</span></button>
-      <button type="button" className={activeScreen==="transactions"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("transactions")}><ReceiptText size={19}/><span>Activity</span></button>
+      <button type="button" aria-current={activeScreen==="dashboard"?"page":undefined} className={activeScreen==="dashboard"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("dashboard")}><Activity size={19}/><span>Home</span></button>
+      <button type="button" aria-current={activeScreen==="transactions"?"page":undefined} className={activeScreen==="transactions"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("transactions")}><ReceiptText size={19}/><span>Activity</span></button>
       <button type="button" className="mobile-nav-add" onClick={()=>{setActiveScreen("transactions");setShowForm(true);setNavOpen(false);}} aria-label="Add transaction"><Plus size={22}/></button>
-      <button type="button" className={activeScreen==="groups"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("groups")}><WalletCards size={19}/><span>Groups</span></button>
+      <button type="button" aria-current={activeScreen==="groups"?"page":undefined} className={activeScreen==="groups"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("groups")}><WalletCards size={19}/><span>Groups</span></button>
       <button type="button" className={navOpen?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>setNavOpen(v=>!v)} aria-expanded={navOpen}><SlidersHorizontal size={19}/><span>More</span></button>
     </nav>
     </div>
