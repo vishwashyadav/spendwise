@@ -1462,3 +1462,9 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 }
 
 .transactions-page-panel>.transaction-filter-toggle,.transactions-page-panel>.mobile-filter-toggle{display:none!important}
+
+/* Keep the column menu above its page-wide dismiss backdrop. The wrapper
+   creates the stacking context; its z-index must exceed the backdrop layer. */
+.minimal-table-toolbar .column-picker-wrap{position:relative;z-index:60}
+.minimal-table-toolbar .column-picker-backdrop{z-index:1}
+.minimal-table-toolbar .column-picker-menu{z-index:2}
