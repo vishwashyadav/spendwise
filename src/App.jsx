@@ -97,7 +97,6 @@ export default function App() {
   const [transactionPage,setTransactionPage] = useState(1);
   const [selectedTransactionIds,setSelectedTransactionIds]=useState([]);
   const [openTransactionMenuId,setOpenTransactionMenuId]=useState(null);
-  const [transactionView,setTransactionView]=useState('grouped');
   const [transactionView,setTransactionView]=useState(()=>{try{return localStorage.getItem('spendwise.transactionView')||'grouped';}catch{return 'grouped';}});
   const [groupDialogOpen,setGroupDialogOpen]=useState(false);
   const [groupName,setGroupName]=useState('');
