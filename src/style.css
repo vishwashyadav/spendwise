@@ -1642,3 +1642,26 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 .transaction-empty-state h3{margin:0;color:#24384e;font-size:21px;font-weight:750}
 .transaction-empty-state p{max-width:430px;margin:9px 0 20px;color:#78899e;font-size:13px;line-height:1.65}
 .transaction-empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+
+/* Shared transaction data section: filters stay separate from the reusable ledger. */
+.transaction-filter-section{margin:14px 0 18px;padding:16px 18px 18px;border:1px solid #e4eaf1;border-radius:14px;background:#fbfcfe}
+.transaction-section-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 13px}
+.transaction-section-heading h3,.transaction-data-heading h3{margin:0;color:#24384e;font-size:16px;font-weight:750}
+.transaction-section-heading p,.transaction-data-heading p{margin:4px 0 0;color:#7a8ba0;font-size:12px}
+.transaction-data-section{min-width:0;margin-top:12px}
+.transaction-data-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 14px}
+.transaction-data-heading .transaction-view-switch{flex:0 0 auto;margin:0}
+.transaction-data-heading .transaction-view-switch>span{margin-right:5px}
+.transaction-data-heading .transaction-view-switch button{display:inline-flex;align-items:center;gap:7px}
+.transaction-data-compact{margin-top:0}
+.transaction-data-compact .transaction-data-heading{padding-bottom:12px;border-bottom:1px solid #edf1f5}
+.transaction-data-compact .transaction-grouped-list{margin-top:0}
+.transaction-data-compact .classic-transactions-grid{min-height:120px}
+.transaction-data-section .compact-empty{min-height:180px;margin:0}
+.dashboard-section .transaction-data-section{padding:0}
+@media(max-width:760px){
+ .transaction-filter-section{padding:13px;margin:12px 0 15px}
+ .transaction-data-heading{align-items:flex-start;flex-direction:column;gap:10px}
+ .transaction-data-heading .transaction-view-switch{width:100%;justify-content:flex-start;flex-wrap:wrap}
+ .transaction-data-heading .transaction-view-switch button{flex:1;justify-content:center}
+}
