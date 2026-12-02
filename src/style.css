@@ -1404,17 +1404,11 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 .minimal-transactions-grid .ag-row-hover{background:#fafbff}
 .minimal-transactions-grid .ag-cell{display:flex;align-items:center}
 .minimal-transactions-grid .ag-paging-panel{display:none}
-.transaction-row-menu{position:relative}
-/* Keep the open row action menu above AG Grid's center viewport so its buttons remain clickable. */
-.ag-row:has(.transaction-row-menu[open]){z-index:1000!important}
-.ag-cell:has(.transaction-row-menu[open]){z-index:1001!important;overflow:visible!important}
-.transaction-row-menu summary{display:grid;width:34px;height:34px;place-items:center;border:1px solid transparent;border-radius:9px;color:#657b91;font-size:17px;font-weight:800;letter-spacing:1px;list-style:none;cursor:pointer}
-.transaction-row-menu summary::-webkit-details-marker{display:none}
-.transaction-row-menu[open] summary,.transaction-row-menu summary:hover{border-color:#e2e8f0;background:#f7f9fc}
-.transaction-row-menu-popover{position:absolute;z-index:60;top:35px;right:0;display:grid;width:165px;gap:3px;padding:6px;border:1px solid #e4eaf1;border-radius:10px;background:#fff;box-shadow:0 12px 30px rgba(26,47,67,.16)}
-.transaction-row-menu-popover button{padding:9px 10px;border:0;border-radius:7px;background:#fff;color:#425a70;text-align:left;font-size:12px}
-.transaction-row-menu-popover button:hover{background:#f5f7fa}
-.transaction-row-menu-popover .danger-text{color:#d14b4b}
+.grid-row-actions{display:flex;align-items:center;justify-content:center;gap:5px;width:100%}
+.grid-row-action{border:1px solid #e7eaf0;border-radius:7px;background:#fff;color:#52677d;padding:6px 8px;font:600 10px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
+.grid-row-action:hover{border-color:#c9c3f6;background:#f7f5ff;color:#6256bd}
+.grid-row-action.danger{color:#bd5555}
+.grid-row-action.danger:hover{border-color:#f1caca;background:#fff7f7;color:#b83e3e}
 .minimal-transactions-footer{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:15px;padding:15px 16px;border:1px solid #ecebfb;border-radius:12px;background:linear-gradient(100deg,#f8f8ff,#f3f2ff);color:#566d86;font-size:11px}
 .minimal-summary-values{display:flex;align-items:center;gap:20px}
 .minimal-summary-values>span{display:flex;align-items:center;gap:8px;white-space:nowrap;color:#60748a}
