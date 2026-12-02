@@ -136,8 +136,16 @@ function TransactionDataSection({rows,columns,view,onViewChange,onEdit,onDelete,
 
 export default function App() {
   const [user,setUser] = useState(null);
-  const [data,setData] = useState(initial);
-  const [loading,setLoading] = useState(true);
+  // Render the last successful snapshot immediately; refresh it from the private
+  // repository in the background so startup does not wait for GitHub.
+  const [data,setData] = useState(()=>{
+    try {
+      const cached=localStorage.getItem('spendwise-cache');
+      if(!cached)return initial;
+      const parsed=JSON.parse(cached);
+      return {...initial,...parsed,transactions:Array.isArray(parsed?.transactions)?parsed.transactions:[],rules:parsed?.rules||{},categoryMappings:Array.isArray(parsed?.categoryMappings)?parsed.categoryMappings:[]};
+    } catch { return initial; }
+  });
   const [syncing,setSyncing] = useState(false);
   const [error,setError] = useState('');
   const [query,setQuery] = useState('');
@@ -212,21 +220,29 @@ export default function App() {
   async function refresh() {
     setSyncing(true); setError('');
     try {
-      const res = await fetch('/api/data');
-      if (res.status===401) { setUser(null); throw new Error('Please sign in with GitHub to access your private expenditure data.'); }
+      // /api/data already validates the session and returns the user, so a
+      // separate /api/me request only adds another sequential network round trip.
+      const res = await fetch('/api/data',{cache:'no-store'});
+      if (res.status===401) {
+        setUser(null);
+        setData(initial);
+        localStorage.removeItem('spendwise-cache');
+        throw new Error('Please sign in with GitHub to access your private expenditure data.');
+      }
       if (!res.ok) {
         const problem = await res.json().catch(() => ({}));
         const detail = problem.details ? (typeof problem.details === 'string' ? problem.details : JSON.stringify(problem.details)) : '';
         throw new Error([problem.error || 'Could not load your private data.', detail].filter(Boolean).join(' — '));
       }
       const json = await res.json();
-      setData({...initial,...json.data,transactions:Array.isArray(json.data?.transactions)?json.data.transactions:[],rules:json.data?.rules||{},categoryMappings:Array.isArray(json.data?.categoryMappings)?json.data.categoryMappings:[]});
-      setUser(json.user || user);
-      localStorage.setItem('spendwise-cache',JSON.stringify(json.data||initial));
+      const freshData={...initial,...json.data,transactions:Array.isArray(json.data?.transactions)?json.data.transactions:[],rules:json.data?.rules||{},categoryMappings:Array.isArray(json.data?.categoryMappings)?json.data.categoryMappings:[]};
+      setData(freshData);
+      setUser(json.user||null);
+      localStorage.setItem('spendwise-cache',JSON.stringify(freshData));
     } catch(e) { setError(e.message); }
-    finally { setLoading(false); setSyncing(false); }
+    finally { setSyncing(false); }
   }
-  useEffect(()=>{ fetch('/api/me').then(r=>r.ok?r.json():null).then(x=>{if(x?.user)setUser(x.user);}).catch(()=>{}).finally(refresh); },[]);
+  useEffect(()=>{ refresh(); },[]);
   async function save(next) {
     setData(next); localStorage.setItem('spendwise-cache',JSON.stringify(next));
     setSyncing(true); setError('');
