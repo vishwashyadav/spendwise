@@ -306,7 +306,16 @@ export default function App() {
     const transactions=data.transactions.map(t=>{
       const haystack=`${t.payee||''} ${t.description||''}`.toLowerCase();
       if(!affectedTexts.some(x=>haystack.includes(x)))return t;
-      return {...t,category:categoryForTransaction({...t,category:'Other'},categoryMappings,data.rules),subcategory:(categoryMappings.filter(m=>m.active!==false&&m.matchText&&haystack.includes(m.matchText.toLowerCase())&&(!m.effectiveFrom||(t.date||t.transactionDate||'')>=m.effectiveFrom)&&(!m.effectiveTo||(t.date||t.transactionDate||'')<=m.effectiveTo)).sort((a,b)=>(b.effectiveFrom||'').localeCompare(a.effectiveFrom||''))[0]?.subcategory||''};
+      const matchingMapping=categoryMappings
+        .filter(m=>m.active!==false&&m.matchText&&haystack.includes(m.matchText.toLowerCase())
+          &&(!m.effectiveFrom||(t.date||t.transactionDate||'')>=m.effectiveFrom)
+          &&(!m.effectiveTo||(t.date||t.transactionDate||'')<=m.effectiveTo))
+        .sort((a,b)=>(b.effectiveFrom||'').localeCompare(a.effectiveFrom||''))[0];
+      return {
+        ...t,
+        category:categoryForTransaction({...t,category:'Other'},categoryMappings,data.rules),
+        subcategory:matchingMapping?.subcategory||''
+      };
     });
     save({...data,categoryMappings,transactions});
     setMapping({payee:'',category:'Other',subcategory:'',effectiveFrom:'',effectiveTo:''});
