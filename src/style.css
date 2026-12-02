@@ -1557,7 +1557,7 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 .transaction-row-copy b{font-size:15px;font-weight:650;color:#243244;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .transaction-row-copy span{font-size:13px;color:#657387;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .transaction-row-expense,.transaction-row-income{text-align:right;font-size:16px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
-.transaction-row-expense{color:#263447}
+.transaction-row-expense{color:#d64e58}
 .transaction-row-income{color:#07845f}
 .transaction-row-menu-wrap{position:relative;display:flex;justify-content:center}
 .transaction-more-button{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:9px;background:transparent;color:#607087;cursor:pointer;font-size:19px;letter-spacing:2px}
@@ -1620,6 +1620,11 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 .classic-transactions-grid .ag-row{border-bottom:1px solid #edf1f5;color:#344a60;font-size:12px}
 .classic-transactions-grid .ag-row-hover{background:#fafbff}
 .classic-transactions-grid .ag-cell{display:flex;align-items:center}
+.classic-transactions-grid .grid-expense{color:#d64e58!important;font-weight:750}
+.classic-transactions-grid .grid-income{color:#07845f!important;font-weight:750}
+.classic-transactions-grid .ag-cell[col-id="actions"]{overflow:visible!important;position:relative;z-index:2}
+.classic-transactions-grid .transaction-row-menu-wrap{overflow:visible;z-index:5}
+.classic-transactions-grid .transaction-action-menu{z-index:30}
 .classic-transactions-grid .ag-paging-panel{display:none}
 .classic-transactions-grid .transaction-row-menu-wrap{width:100%;height:100%}
 .classic-transactions-grid .transaction-action-menu{top:34px;right:4px}
