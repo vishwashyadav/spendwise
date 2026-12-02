@@ -274,7 +274,7 @@ export default function App() {
       return {...t,duplicate,included:!duplicate};
     });
   }
-  function confirmCsvImport(){
+  async function confirmCsvImport(){
     if(!csvImport)return;
     if(!csvImport.preview){
       const preview=buildCsvImportPreview();
@@ -297,7 +297,8 @@ export default function App() {
     const transactions=[...selected.map(({duplicate,included,rowIndex,rawRow,...t})=>t),...data.transactions];
     const duplicateCount=csvImport.preview.filter(t=>t.duplicate).length;
     const excludedCount=csvImport.preview.filter(t=>!t.included).length;
-    save({...data,categoryMappings,transactions});
+    const saved=await save({...data,categoryMappings,transactions});
+    if(!saved)return;
     setCsvImport(null);
     setError(`Imported ${selected.length} transactions; ${excludedCount} excluded (${duplicateCount} detected duplicates).`);
   }
