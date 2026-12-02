@@ -74,6 +74,51 @@ function rowToTransaction(row, rules) {
 
 function CollapsibleSection({title,subtitle,children,className=''}) { const [open,setOpen]=useState(true); return <section className={`collapsible-section ${className}`}><button type="button" className="collapsible-section-heading" aria-expanded={open} onClick={()=>setOpen(value=>!value)}><span><strong>{title}</strong>{subtitle&&<small>{subtitle}</small>}</span><ChevronDown size={18} className={open?'collapsible-chevron is-open':'collapsible-chevron'}/></button>{open&&<div className="collapsible-section-content">{children}</div>}</section>; }
 
+
+function TransactionDataSection({rows,columns,view,onViewChange,onEdit,onDelete,selectedIds=[],onToggleSelection,compact=false,title="Transaction data",subtitle="Reusable transaction list"}) {
+  const [openMenuId,setOpenMenuId]=useState(null);
+  const groups=useMemo(()=>{
+    const months=new Map();
+    (rows||[]).forEach(t=>{
+      const date=t.date||t.transactionDate||'Unknown';
+      const month=date==='Unknown'?'Date unavailable':new Date(date+'T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+      if(!months.has(month))months.set(month,new Map());
+      const days=months.get(month);
+      if(!days.has(date))days.set(date,[]);
+      days.get(date).push(t);
+    });
+    return [...months.entries()].map(([month,days])=>({month,days:[...days.entries()].map(([date,transactions])=>({date,transactions,total:transactions.filter(t=>t.type!=='income').reduce((n,t)=>n+(Number(t.amount)||0),0)})),total:[...days.values()].flat().filter(t=>t.type!=='income').reduce((n,t)=>n+(Number(t.amount)||0),0)}));
+  },[rows]);
+  const dateLabel=date=>date==='Unknown'?'Date unavailable':new Date(date+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
+  return <section className={compact?'transaction-data-section transaction-data-compact':'transaction-data-section'}>
+    <header className="transaction-data-heading">
+      <div><h3>{title}</h3><p>{subtitle}</p></div>
+      {(rows||[]).length>0&&<div className="transaction-view-switch" role="group" aria-label="Transaction layout">
+        <span>View</span>
+        <button type="button" className={view==='redesigned'?'active':''} aria-pressed={view==='redesigned'} onClick={()=>{setOpenMenuId(null);onViewChange('redesigned');}}><ReceiptText size={15}/> Redesigned</button>
+        <button type="button" className={view==='classic'?'active':''} aria-pressed={view==='classic'} onClick={()=>{setOpenMenuId(null);onViewChange('classic');}}><SlidersHorizontal size={15}/> Classic table</button>
+      </div>}
+    </header>
+    {!(rows||[]).length?<div className="transaction-empty-state compact-empty"><div className="transaction-empty-icon"><ReceiptText size={26}/></div><h3>No transactions found</h3><p>Try adjusting your filters or add/import transactions to see them here.</p></div>:view==='classic'?<div className={compact?'spendwise-grid ag-theme-quartz':'classic-transactions-grid ag-theme-quartz'}>
+      <AgGridReact theme="legacy" rowData={rows} columnDefs={columns} defaultColDef={{sortable:true,filter:true,resizable:true}} pagination={false} animateRows={true} rowHeight={compact?50:52} headerHeight={compact?44:46} suppressCellFocus={true} enableCellTextSelection={true} domLayout="autoHeight" overlayNoRowsTemplate="No transactions match your filters."/>
+    </div>:<div className="transaction-grouped-list">
+      {groups.map(group=><section className="transaction-month-group" key={group.month}>
+        <header className="transaction-month-heading"><h3>{group.month}</h3><strong>{money(group.total)}</strong></header>
+        {group.days.map(day=><section className="transaction-day-group" key={day.date}>
+          {day.transactions.length>1&&<header className="transaction-day-heading"><span>{dateLabel(day.date)}</span><strong>{day.transactions.length} transactions · {money(day.total)}</strong></header>}
+          <div className="transaction-day-rows">{day.transactions.map((t,i)=><article className="transaction-redesign-row" key={t.id}>
+            {onToggleSelection&&<input className="transaction-select-checkbox" type="checkbox" aria-label={'Select transaction '+(t.description||i+1)} checked={selectedIds.includes(t.id)} onChange={()=>onToggleSelection(t.id)}/>}
+            <span className="transaction-row-date">{day.transactions.length===1?dateLabel(day.date):''}</span>
+            <div className="transaction-row-copy"><b>{t.description||t.payee||'Transaction'}</b><span>{t.payee||'Unknown payee'} · {t.category||'Other'}{t.subcategory?' · '+t.subcategory:''}</span></div>
+            <strong className={t.type==='income'?'transaction-row-income':'transaction-row-expense'}>{t.type==='income'?'+':'−'}{money(t.amount)}</strong>
+            {(onEdit||onDelete)&&<div className="transaction-row-menu-wrap"><button type="button" className="transaction-more-button" aria-label={'Actions for '+(t.description||'transaction')} aria-expanded={openMenuId===t.id} onClick={()=>setOpenMenuId(id=>id===t.id?null:t.id)}><span>•••</span></button>{openMenuId===t.id&&<><button type="button" className="transaction-menu-dismiss" aria-label="Close transaction menu" onClick={()=>setOpenMenuId(null)}></button><div className="transaction-action-menu">{onEdit&&<button type="button" onClick={()=>{setOpenMenuId(null);onEdit(t);}}><Pencil size={15}/>Edit transaction</button>}{onDelete&&<button type="button" className="danger-text" onClick={()=>{setOpenMenuId(null);onDelete(t);}}><Trash2 size={15}/>Delete transaction</button>}</div></>}</div>}
+          </article>)}</div>
+        </section>)}
+      </section>)}
+    </div>}
+  </section>;
+}
+
 export default function App() {
   const [user,setUser] = useState(null);
   const [data,setData] = useState(initial);
