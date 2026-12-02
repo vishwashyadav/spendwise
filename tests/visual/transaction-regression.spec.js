@@ -118,11 +118,32 @@ test('search and filter transactions without losing the seeded data', async ({ p
   await expect(page.locator('.minimal-transactions-footer')).toContainText('45 transactions');
 });
 
-test('pagination and CSV export work with multiple pages of data', async ({ page }) => {
-  await expect(page.locator('.minimal-transactions-footer')).toContainText('45 transactions');
+test('pagination keeps the grid, mobile list and footer on the same page', async ({ page }) => {
+  const footer = page.locator('.minimal-transactions-footer');
+  const gridRows = page.locator('.minimal-transactions-grid .ag-row');
+  await expect(footer).toContainText('45 transactions');
+  await expect(footer).toContainText('1 / 3');
+  await expect(gridRows).toHaveCount(20);
+  const firstPageFirstRow = await gridRows.first().innerText();
+
   await expect(page.getByRole('button', { name: 'Next page' })).toBeEnabled();
   await page.getByRole('button', { name: 'Next page' }).click();
-  await expect(page.locator('.minimal-transactions-footer')).toContainText('2 / 3');
+  await expect(footer).toContainText('2 / 3');
+  await expect(footer).toContainText('Showing 21–40 of 45 transactions');
+  await expect(gridRows).toHaveCount(20);
+  await expect(gridRows.first()).not.toContainText(firstPageFirstRow);
+
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(footer).toContainText('3 / 3');
+  await expect(footer).toContainText('Showing 41–45 of 45 transactions');
+  await expect(gridRows).toHaveCount(5);
+  await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Previous page' }).click();
+  await expect(footer).toContainText('2 / 3');
+  await page.getByRole('searchbox', { name: 'Search transactions' }).fill('Demo transaction 1');
+  await expect(footer).toContainText('1 / 1');
+  await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export' }).first().click();
