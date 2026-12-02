@@ -938,3 +938,11 @@ footer{color:#98a2b3}
 .group-balance-banner span{color:#85968f;font-size:9px}
 .group-balance-symbol{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#e0f4eb;color:#07835e;font-size:22px;font-weight:800}
 @media(max-width:760px){.group-settlement-summary{padding:14px;border-radius:13px}.group-settlement-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.group-settlement-metrics>div{padding:11px}.group-settlement-metrics b{font-size:15px}.group-balance-banner{padding:13px}.group-balance-banner b{font-size:20px}.expense-group-balance{padding:9px 10px}}
+
+/* Pinned transaction grid aggregate row */
+.spendwise-grid .ag-row-pinned{font-weight:800;background:#f2f0ff!important;border-top:2px solid #c9c2ff;color:#393451}
+.spendwise-grid .ag-row-pinned .ag-cell{border-bottom:0;display:flex;align-items:center}
+.spendwise-grid .ag-row-pinned .ag-cell[col-id="date"]{color:#6256c7;font-size:11px;letter-spacing:.04em}
+.spendwise-grid .ag-row-pinned .ag-cell[col-id="description"]{color:#5e5a7b;font-size:10px;font-weight:700}
+.spendwise-grid .ag-row-pinned .ag-cell[col-id="amount"]{color:#5145b4;font-size:12px;font-weight:900}
+@media(max-width:650px){.spendwise-grid .ag-row-pinned .ag-cell[col-id="description"]{font-size:9px}}
