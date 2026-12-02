@@ -429,7 +429,7 @@ export default function App() {
   function setTransactionColumnVisible(key,visible){if(!transactionGridApi)return;transactionGridApi.setColumnVisible(key,visible);syncTransactionColumnVisibility(transactionGridApi);}
   function setAllTransactionColumnsVisible(visible){if(!transactionGridApi)return;transactionGridApi.setColumnsVisible(transactionColumnOptions.map(c=>c.key),visible);syncTransactionColumnVisibility(transactionGridApi);}
   const transactionColumns=useMemo(()=>[
-    {headerName:'Select',colId:'select',width:50,minWidth:50,maxWidth:50,sortable:false,filter:false,resizable:false,pinned:'left',cellRenderer:p=><input className="transaction-select-checkbox" type="checkbox" aria-label="Select transaction" checked={selectedTransactionIds.includes(p.data.id)} onChange={()=>toggleTransactionSelection(p.data.id)}/>},
+    {headerName:'',colId:'select',width:50,minWidth:50,maxWidth:50,sortable:false,filter:false,resizable:false,pinned:'left',cellRenderer:p=><input className="transaction-select-checkbox" type="checkbox" aria-label="Select transaction" checked={selectedTransactionIds.includes(p.data.id)} onChange={()=>toggleTransactionSelection(p.data.id)}/>},
     {headerName:'Date',field:'date',flex:1,minWidth:92,filter:'agDateColumnFilter',valueFormatter:p=>p.value?new Date(p.value+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):''},
     {headerName:'Description',field:'description',flex:2,minWidth:130,filter:'agTextColumnFilter',tooltipField:'description',tooltipValueGetter:p=>p.value||'',cellClass:'description-grid-cell'},
     {headerName:'Payee',field:'payee',flex:1.2,minWidth:100,filter:'agTextColumnFilter'},
