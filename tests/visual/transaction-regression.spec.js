@@ -124,8 +124,12 @@ test('group selected transactions without merging their original records', async
   const rows = page.locator('.minimal-transactions-grid .ag-row');
   await expect(rows.first()).toBeVisible();
   await expect(rows.nth(1)).toBeVisible();
-  const firstDescription = (await rows.nth(0).locator('[col-id="description"]').innerText()).trim();
-  const secondDescription = (await rows.nth(1).locator('[col-id="description"]').innerText()).trim();
+  const firstRowText = await rows.nth(0).innerText();
+  const secondRowText = await rows.nth(1).innerText();
+  const firstDescription = firstRowText.match(/Demo transaction \d+/)?.[0];
+  const secondDescription = secondRowText.match(/Demo transaction \d+/)?.[0];
+  expect(firstDescription).toBeTruthy();
+  expect(secondDescription).toBeTruthy();
 
   await rows.nth(0).locator('input.transaction-select-checkbox').check();
   await rows.nth(1).locator('input.transaction-select-checkbox').check();
