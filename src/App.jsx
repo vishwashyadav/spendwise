@@ -44,7 +44,7 @@ function resolveImportedPayeeCategory(payee,rows,mapping,categoryMappings,legacy
   });
   for(const row of matchingRows){
     const rawDate=String(row[mapping.date]||'').trim();
-    const dateMatch=rawDate.match(/^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{2,4})/);
+    const dateMatch=rawDate.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/);
     const date=dateMatch?`${dateMatch[3].length===2?'20'+dateMatch[3]:dateMatch[3]}-${dateMatch[2].padStart(2,'0')}-${dateMatch[1].padStart(2,'0')}`:normalizeDate(rawDate);
     const category=categoryForTransaction({payee,description:String(row[mapping.description]||''),date},categoryMappings,legacyRules);
     if(category&&category!=='Other')return category;
