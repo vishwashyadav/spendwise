@@ -64,10 +64,17 @@ test.beforeEach(async ({ page }) => {
     body: JSON.stringify({ insight: 'Synthetic test insight.' })
   }));
 
+  // Keep regression fixtures deterministic: they intentionally contain November
+  // history, while the product now defaults to the current month.
+  await page.addInitScript(() => {
+    localStorage.removeItem('spendwise.transactionFilters.v1');
+    localStorage.removeItem('spendwise.transactionGrid.columns.v1');
+  });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Spending at a glance' })).toBeVisible();
   await page.getByRole('button', { name: 'Transactions' }).first().click();
   await expect(page.locator('.minimal-transactions-grid')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Filter by month' }).selectOption('all');
 });
 
 test('create, edit and delete a transaction', async ({ page }) => {
@@ -272,4 +279,21 @@ test('AI assistant sends a starter question and renders its answer and tool trac
   await expect(page.getByText('Your largest demo spending category is Groceries.')).toBeVisible();
   await expect(page.getByText('search transactions', { exact: true })).toBeVisible();
   await expect(page.getByText('calculate category totals', { exact: true })).toBeVisible();
+});
+
+
+test('column picker toggles grid columns and remembers the selection', async ({ page }) => {
+  const grid = page.locator('.minimal-transactions-grid');
+  await expect(grid.locator('.ag-header-cell[col-id="payee"]')).toBeVisible();
+  await page.getByRole('button', { name: /Columns/ }).click();
+  const payeeOption = page.locator('.column-picker-option').filter({ hasText: 'Payee' }).locator('input[type="checkbox"]');
+  await expect(payeeOption).toBeChecked();
+  await payeeOption.uncheck();
+  await expect(payeeOption).not.toBeChecked();
+  await expect(grid.locator('.ag-header-cell[col-id="payee"]')).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Transactions' }).first().click();
+  await expect(grid.locator('.ag-header-cell[col-id="payee"]')).toHaveCount(0);
+  await page.getByRole('button', { name: /Columns/ }).click();
+  await expect(page.locator('.column-picker-option').filter({ hasText: 'Payee' }).locator('input[type="checkbox"]')).not.toBeChecked();
 });
