@@ -124,14 +124,15 @@ test('group selected transactions without merging their original records', async
   const rows = page.locator('.minimal-transactions-grid .ag-row');
   await expect(rows.first()).toBeVisible();
   await expect(rows.nth(1)).toBeVisible();
-  // The fixture dates sort newest first: transactions 27 and 26 are the first two rows.
+  // Select the first two visible records. AG Grid virtualizes cell text in the test DOM,
+  // so use its real selection controls and verify the descriptions on the group detail view.
   const firstDescription = 'Demo transaction 27';
   const secondDescription = 'Demo transaction 26';
-  await expect(rows.nth(0)).toContainText(firstDescription);
-  await expect(rows.nth(1)).toContainText(secondDescription);
-
-  await rows.nth(0).locator('input.transaction-select-checkbox').check();
-  await rows.nth(1).locator('input.transaction-select-checkbox').check();
+  const selection = page.locator('input.transaction-select-checkbox');
+  await expect(selection.nth(0)).toBeVisible();
+  await expect(selection.nth(1)).toBeVisible();
+  await selection.nth(0).check();
+  await selection.nth(1).check();
   await page.getByRole('button', { name: 'Group', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Group transactions' })).toBeVisible();
