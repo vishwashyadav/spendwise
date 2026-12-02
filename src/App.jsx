@@ -36,6 +36,22 @@ function recategorizeTransactions(transactions,mappings,legacyRules={}) {
 }
 
 
+function resolveImportedPayeeCategory(payee,rows,mapping,categoryMappings,legacyRules){
+  const matchingRows=(rows||[]).filter(row=>{
+    const explicit=mapping.payee&&mapping.payee!==mapping.description?String(row[mapping.payee]||'').trim():'';
+    const detected=explicit||extractCounterparty(row[mapping.description])||'Unspecified payee';
+    return detected.toLowerCase()===String(payee||'').trim().toLowerCase();
+  });
+  for(const row of matchingRows){
+    const rawDate=String(row[mapping.date]||'').trim();
+    const dateMatch=rawDate.match(/^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{2,4})/);
+    const date=dateMatch?`${dateMatch[3].length===2?'20'+dateMatch[3]:dateMatch[3]}-${dateMatch[2].padStart(2,'0')}-${dateMatch[1].padStart(2,'0')}`:normalizeDate(rawDate);
+    const category=categoryForTransaction({payee,description:String(row[mapping.description]||''),date},categoryMappings,legacyRules);
+    if(category&&category!=='Other')return category;
+  }
+  return guessCategory(payee,legacyRules);
+}
+
 function guessCategory(text, rules) {
   const s = String(text||'').toLowerCase();
   const matched = Object.keys(rules||{}).find(k => k && s.includes(k.toLowerCase()));
@@ -277,7 +293,7 @@ export default function App() {
         const aliases={date:['date','transactiondate','transactiondatetime','createdat','timestamp'],amount:['amount','transactionamount','totalamount'],debit:['debit','withdrawal','debitamount'],credit:['credit','deposit','creditamount'],type:['type','transactiontype','drcr'],description:['description','remark','narration','details','transactiondetails'],payee:['payee','recipient','paidto','merchant','beneficiary','counterparty','name'],reference:['utr','reference','transactionid'],status:['status','transactionstatus']};
         const map={};Object.entries(aliases).forEach(([k,a])=>map[k]=headers.find(h=>a.includes(norm(h)))||'');
         const payees=[...new Set(rows.map(r=>{const explicit=map.payee&&map.payee!==map.description?String(r[map.payee]||'').trim():'';return explicit||extractCounterparty(r[map.description])||'Unspecified payee';}).filter(Boolean))];
-        const cats={};payees.forEach(p=>{const known=categoryForTransaction({payee:p,description:p,date:localDate()},data.categoryMappings,data.rules);cats[p]=known&&known!=='Other'?known:guessCategory(p,data.rules);});
+        const cats={};payees.forEach(p=>{cats[p]=resolveImportedPayeeCategory(p,rows,map,data.categoryMappings,data.rules);});
         setCsvImport({batchId:crypto.randomUUID(),fileName:file.name,headers,rows,mapping:map,payees,payeeCategories:cats,payeeSubcategories:{},preview:null});
         setError('');
       },error:()=>setError('Unable to read CSV file.')});
@@ -288,7 +304,7 @@ export default function App() {
       const mapping={...c.mapping,[field]:value};
       if(field==='payee'||field==='description'){
         const payees=[...new Set(c.rows.map(r=>{const explicit=mapping.payee&&mapping.payee!==mapping.description?String(r[mapping.payee]||'').trim():'';return explicit||extractCounterparty(r[mapping.description])||'Unspecified payee';}).filter(Boolean))];
-        const payeeCategories={};payees.forEach(p=>payeeCategories[p]=c.payeeCategories[p]||guessCategory(p,data.rules));
+        const payeeCategories={};payees.forEach(p=>payeeCategories[p]=c.payeeCategories[p]&&c.payeeCategories[p]!=='Other'?c.payeeCategories[p]:resolveImportedPayeeCategory(p,c.rows,mapping,data.categoryMappings,data.rules));
         return {...c,mapping,payees,payeeCategories,preview:null};
       }
       return {...c,mapping,preview:null};
@@ -313,7 +329,7 @@ export default function App() {
       const explicitPayee=m.payee&&m.payee!==m.description?val('payee'):'';
       const payee=explicitPayee||extractCounterparty(description)||'Unspecified payee';
       if(/fail|declin|revers|cancel/i.test(val('status')))return;
-      const category=payeeCategories[payee]||categoryForTransaction({date,payee,description},data.categoryMappings,data.rules)||guessCategory(payee+' '+description,data.rules);
+      const category=payeeCategories[payee]&&payeeCategories[payee]!=='Other'?payeeCategories[payee]:(categoryForTransaction({date,payee,description},data.categoryMappings,data.rules)||guessCategory(payee+' '+description,data.rules));
       imported.push({id:`csv-${csvImport.batchId}-${rowIndex}`,rowIndex,date,transactionDate:date,description,payee,amount,currency:'INR',type,category,subcategory:payeeSubcategories[payee]||'',reference:val('reference')||undefined,source:fileName,rawRow:row});
     });
     const normalizeText=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'').trim();
