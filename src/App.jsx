@@ -182,16 +182,33 @@ export default function App() {
   }
   async function importCsv(file) {
     if(!file)return;
-    Papa.parse(file,{header:true,skipEmptyLines:true,transformHeader:h=>h.trim(),complete:({data:rows,meta})=>{
-      const headers=meta.fields||Object.keys(rows[0]||{});
-      if(!headers.length||!rows.length){setError('CSV is empty or has no header row.');return;}
-      const aliases={date:['date','transactiondate','transactiondatetime','createdat','timestamp'],amount:['amount','transactionamount','totalamount'],debit:['debit','withdrawal','debitamount'],credit:['credit','deposit','creditamount'],type:['type','transactiontype','drcr'],description:['description','remark','narration','details','transactiondetails'],payee:['payee','recipient','paidto','merchant','beneficiary','counterparty','name'],reference:['utr','reference','transactionid'],status:['status','transactionstatus']};
-      const norm=h=>h.toLowerCase().replace(/[^a-z0-9]/g,'');
-      const map={};Object.entries(aliases).forEach(([k,a])=>map[k]=headers.find(h=>a.includes(norm(h)))||'');
-      const payees=[...new Set(rows.map(r=>{const explicit=map.payee&&map.payee!==map.description?String(r[map.payee]||'').trim():'';return explicit||extractCounterparty(r[map.description])||'Unspecified payee';}).filter(Boolean))];
-      const cats={};payees.forEach(p=>{const known=categoryForTransaction({payee:p,description:p,date:localDate()},data.categoryMappings,data.rules);cats[p]=known&&known!=='Other'?known:guessCategory(p,data.rules);});
-      setCsvImport({batchId:crypto.randomUUID(),fileName:file.name,headers,rows,mapping:map,payees,payeeCategories:cats,payeeSubcategories:{},preview:null});
-    },error:()=>setError('Unable to read CSV file.')});
+    try{
+      const text=await file.text();
+      const lines=text.split(/\r\n|\n|\r/);
+      const norm=h=>String(h||'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+      // PhonePe exports include account and duration lines before the real CSV header.
+      // Locate the actual transaction header instead of treating the first preamble line as headers.
+      let headerLineIndex=-1;
+      for(let i=0;i<Math.min(lines.length,30);i++){
+        const cells=Papa.parse(lines[i],{skipEmptyLines:true}).data?.[0]||[];
+        const names=cells.map(norm);
+        if(names.includes('date')&&names.includes('amount')&&(names.includes('transactiontype')||names.includes('type'))&&(names.includes('transactiondetails')||names.includes('description'))){
+          headerLineIndex=i;break;
+        }
+      }
+      if(headerLineIndex<0){setError('Could not find the transaction header row. Please upload the original PhonePe CSV.');return;}
+      const csvText=lines.slice(headerLineIndex).join('\n');
+      Papa.parse(csvText,{header:true,skipEmptyLines:true,transformHeader:h=>h.replace(/^\uFEFF/,'').trim(),transform:value=>typeof value==='string'?value.trim():value,complete:({data:rows,meta})=>{
+        const headers=meta.fields||Object.keys(rows[0]||{});
+        if(!headers.length||!rows.length){setError('CSV is empty or has no transaction rows.');return;}
+        const aliases={date:['date','transactiondate','transactiondatetime','createdat','timestamp'],amount:['amount','transactionamount','totalamount'],debit:['debit','withdrawal','debitamount'],credit:['credit','deposit','creditamount'],type:['type','transactiontype','drcr'],description:['description','remark','narration','details','transactiondetails'],payee:['payee','recipient','paidto','merchant','beneficiary','counterparty','name'],reference:['utr','reference','transactionid'],status:['status','transactionstatus']};
+        const map={};Object.entries(aliases).forEach(([k,a])=>map[k]=headers.find(h=>a.includes(norm(h)))||'');
+        const payees=[...new Set(rows.map(r=>{const explicit=map.payee&&map.payee!==map.description?String(r[map.payee]||'').trim():'';return explicit||extractCounterparty(r[map.description])||'Unspecified payee';}).filter(Boolean))];
+        const cats={};payees.forEach(p=>{const known=categoryForTransaction({payee:p,description:p,date:localDate()},data.categoryMappings,data.rules);cats[p]=known&&known!=='Other'?known:guessCategory(p,data.rules);});
+        setCsvImport({batchId:crypto.randomUUID(),fileName:file.name,headers,rows,mapping:map,payees,payeeCategories:cats,payeeSubcategories:{},preview:null});
+        setError('');
+      },error:()=>setError('Unable to read CSV file.')});
+    }catch{setError('Unable to read CSV file.');}
   }
   function updateCsvMapping(field,value){
     setCsvImport(c=>{
