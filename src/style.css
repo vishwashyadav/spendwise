@@ -1460,3 +1460,5 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
  .minimal-summary-values{gap:8px}
  .minimal-summary-values>span{font-size:9px}
 }
+
+.transactions-page-panel>.transaction-filter-toggle,.transactions-page-panel>.mobile-filter-toggle{display:none!important}
