@@ -15,7 +15,7 @@ const monthKey = d => { const x = new Date(d); return Number.isNaN(+x) ? 'Unknow
 const localDate = () => { const d = new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const initial = { transactions: [], rules: {}, schemaVersion: 1 };
 const APP_VERSION = '0.3.0';
-const BUILD_ID = 'f74d24b';
+const BUILD_ID = 'csv-import-fix';
 function extractCounterparty(description) {
   const text=String(description||'').trim();
   const match=text.match(/^(?:paid\s+to|received\s+from)\s+(.+?)\s*$/i);
