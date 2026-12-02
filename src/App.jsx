@@ -189,8 +189,8 @@ export default function App() {
       const norm=h=>h.toLowerCase().replace(/[^a-z0-9]/g,'');
       const map={};Object.entries(aliases).forEach(([k,a])=>map[k]=headers.find(h=>a.includes(norm(h)))||'');
       const payees=[...new Set(rows.map(r=>{const explicit=map.payee&&map.payee!==map.description?String(r[map.payee]||'').trim():'';return explicit||extractCounterparty(r[map.description])||'Unspecified payee';}).filter(Boolean))];
-      const cats={};payees.forEach(p=>{const k=Object.keys(data.rules||{}).find(x=>p.toLowerCase().includes(x.toLowerCase()));cats[p]=k?data.rules[k]:guessCategory(p,data.rules);});
-      setCsvImport({fileName:file.name,headers,rows,mapping:map,payees,payeeCategories:cats,payeeSubcategories:{}});
+      const cats={};payees.forEach(p=>{const known=categoryForTransaction({payee:p,description:p,date:localDate()},data.categoryMappings,data.rules);cats[p]=known&&known!=='Other'?known:guessCategory(p,data.rules);});
+      setCsvImport({batchId:crypto.randomUUID(),fileName:file.name,headers,rows,mapping:map,payees,payeeCategories:cats,payeeSubcategories:{},preview:null});
     },error:()=>setError('Unable to read CSV file.')});
   }
   function updateCsvMapping(field,value){
@@ -199,68 +199,73 @@ export default function App() {
       if(field==='payee'||field==='description'){
         const payees=[...new Set(c.rows.map(r=>{const explicit=mapping.payee&&mapping.payee!==mapping.description?String(r[mapping.payee]||'').trim():'';return explicit||extractCounterparty(r[mapping.description])||'Unspecified payee';}).filter(Boolean))];
         const payeeCategories={};payees.forEach(p=>payeeCategories[p]=c.payeeCategories[p]||guessCategory(p,data.rules));
-        return {...c,mapping,payees,payeeCategories};
+        return {...c,mapping,payees,payeeCategories,preview:null};
       }
-      return {...c,mapping};
+      return {...c,mapping,preview:null};
     });
   }
-  function updatePayeeCategory(payee,category){setCsvImport(c=>({...c,payeeCategories:{...c.payeeCategories,[payee]:category},payeeSubcategories:{...c.payeeSubcategories,[payee]:''}}));}
-  function updatePayeeSubcategory(payee,subcategory){setCsvImport(c=>({...c,payeeSubcategories:{...c.payeeSubcategories,[payee]:subcategory}}));}
-  function confirmCsvImport(){
-    if(!csvImport)return;
+  function updatePayeeCategory(payee,category){setCsvImport(c=>({...c,preview:null,payeeCategories:{...c.payeeCategories,[payee]:category},payeeSubcategories:{...c.payeeSubcategories,[payee]:''}}));}
+  function updatePayeeSubcategory(payee,subcategory){setCsvImport(c=>({...c,preview:null,payeeSubcategories:{...c.payeeSubcategories,[payee]:subcategory}}));}
+  function buildCsvImportPreview(){
     const {rows,mapping:m,fileName,payeeCategories,payeeSubcategories={}}=csvImport;
-    if(!m.date||!m.amount||!m.type){setError('Please map Transaction date, Amount, and Transaction type.');return;}
+    if(!m.date||!m.amount||!m.type){setError('Please map Transaction date, Amount, and Transaction type.');return null;}
     const imported=[];
-    for(const row of rows){
+    rows.forEach((row,rowIndex)=>{
       const val=k=>m[k]?String(row[m[k]]??'').trim():'';
       const number=v=>Math.abs(Number(String(v||'').replace(/[^0-9.-]/g,''))||0);
       const amount=number(val('amount'));
-      if(!amount)continue;
+      if(!amount)return;
       const transactionType=val('type').trim().toLowerCase();
-      const type=transactionType.startsWith('debit')?'expense':'income';
-      const dateRaw=val('date'),dm=dateRaw.match(/^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{2,4})/);
+      const type=/credit|received|refund|deposit/.test(transactionType)?'income':'expense';
+      const dateRaw=val('date'),dm=dateRaw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/);
       const date=dm?`${dm[3].length===2?'20'+dm[3]:dm[3]}-${dm[2].padStart(2,'0')}-${dm[1].padStart(2,'0')}`:normalizeDate(dateRaw);
       const description=val('description')||val('payee')||'Imported transaction';
       const explicitPayee=m.payee&&m.payee!==m.description?val('payee'):'';
       const payee=explicitPayee||extractCounterparty(description)||'Unspecified payee';
-      if(/fail|declin|revers|cancel/i.test(val('status')))continue;
-      imported.push({id:crypto.randomUUID(),date,transactionDate:date,description,payee,amount,currency:'INR',type,category:payeeCategories[payee]||'Other',subcategory:payeeSubcategories[payee]||'',reference:val('reference')||undefined,source:fileName});
-    }
+      if(/fail|declin|revers|cancel/i.test(val('status')))return;
+      const category=payeeCategories[payee]||categoryForTransaction({date,payee,description},data.categoryMappings,data.rules)||guessCategory(payee+' '+description,data.rules);
+      imported.push({id:`csv-${csvImport.batchId}-${rowIndex}`,rowIndex,date,transactionDate:date,description,payee,amount,currency:'INR',type,category,subcategory:payeeSubcategories[payee]||'',reference:val('reference')||undefined,source:fileName});
+    });
     const normalizeText=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'').trim();
     const transactionKeys=t=>{
       const reference=normalizeText(t.reference);
       if(reference)return [`ref:${reference}`];
-      const date=t.date||t.transactionDate||'';
-      const amount=Number(t.amount||0).toFixed(2);
-      const type=t.type||'expense';
-      const payee=normalizeText(t.payee);
-      const description=normalizeText(t.description);
-      return [`fallback:${date}|${amount}|${type}|${payee}|${description}`];
+      return [`fallback:${t.date||t.transactionDate||''}|${Number(t.amount||0).toFixed(2)}|${t.type||'expense'}|${normalizeText(t.payee)}|${normalizeText(t.description)}`];
     };
-    const seen=new Set(data.transactions.flatMap(transactionKeys));
-    const unique=[];
-    let duplicateCount=0;
-    imported.forEach(t=>{
+    const seen=new Set(data.transactions.flatMap(t=>transactionKeys(t)));
+    return imported.map(t=>{
       const keys=transactionKeys(t);
-      if(keys.some(k=>seen.has(k))){duplicateCount++;return;}
+      const duplicate=keys.some(k=>seen.has(k));
       keys.forEach(k=>seen.add(k));
-      unique.push(t);
+      return {...t,duplicate,included:!duplicate};
     });
-    if(!unique.length){
-      setError(imported.length?`No transactions imported: all ${duplicateCount} valid rows are duplicates already in Spendwise.`:'No valid rows found; verify your mappings.');
+  }
+  function confirmCsvImport(){
+    if(!csvImport)return;
+    if(!csvImport.preview){
+      const preview=buildCsvImportPreview();
+      if(!preview)return;
+      setCsvImport(c=>({...c,preview}));
+      setError('');
       return;
     }
+    const selected=csvImport.preview.filter(t=>t.included);
+    if(!selected.length){setError('Select at least one transaction to import.');return;}
     const categoryMappings=[...(data.categoryMappings||[])];
     const byPayee={};
-    unique.forEach(t=>{const p=(t.payee||t.description||'').trim();if(!byPayee[p])byPayee[p]=[];byPayee[p].push(t.date);});
+    selected.forEach(t=>{const p=(t.payee||t.description||'').trim();if(!byPayee[p])byPayee[p]=[];byPayee[p].push(t.date);});
     Object.entries(byPayee).forEach(([payee,dates])=>{
-      const category=payeeCategories[payee]||'Other';
+      const category=selected.find(t=>t.payee===payee)?.category||'Other';
       if(category==='Other')return;
-      categoryMappings.push({id:crypto.randomUUID(),matchText:payee,category,subcategory:payeeSubcategories[payee]||'',effectiveFrom:dates.slice().sort()[0],effectiveTo:'',createdAt:new Date().toISOString()});
+      const exists=categoryMappings.some(m=>m.active!==false&&m.matchText?.toLowerCase()===payee.toLowerCase()&&m.category===category);
+      if(!exists)categoryMappings.push({id:crypto.randomUUID(),matchText:payee,category,subcategory:selected.find(t=>t.payee===payee)?.subcategory||'',effectiveFrom:dates.slice().sort()[0],effectiveTo:'',createdAt:new Date().toISOString()});
     });
-    const combined=[...unique,...data.transactions];
-    const transactions=recategorizeTransactions(combined,categoryMappings,data.rules);
-    save({...data,categoryMappings,transactions});setCsvImport(null);setError(duplicateCount?`Imported ${unique.length} new transactions; skipped ${duplicateCount} duplicates.`:`Imported ${unique.length} transactions. No duplicates found.`);
+    const transactions=recategorizeTransactions([...selected.map(({duplicate,included,rowIndex,...t})=>t),...data.transactions],categoryMappings,data.rules);
+    const duplicateCount=csvImport.preview.filter(t=>t.duplicate).length;
+    const excludedCount=csvImport.preview.filter(t=>!t.included).length;
+    save({...data,categoryMappings,transactions});
+    setCsvImport(null);
+    setError(`Imported ${selected.length} transactions; ${excludedCount} excluded (${duplicateCount} detected duplicates).`);
   }
   function addMapping(e) {
     e.preventDefault();
@@ -470,7 +475,8 @@ export default function App() {
           <div className="mapper-grid">{[['date','Transaction date'],['amount','Amount'],['type','Transaction type'],['description','Description'],['payee','Paid to / Payee'],['reference','Reference / UTR'],['status','Status']].map(([k,label])=><label className="mapper-field" key={k}><span>{label}{['date','amount','type'].includes(k)?' *':''}</span><select value={csvImport.mapping[k]||''} onChange={e=>updateCsvMapping(k,e.target.value)}><option value="">— Not mapped —</option>{csvImport.headers.map(h=><option key={h}>{h}</option>)}</select></label>)}</div>
           <div className="payee-category-map"><h4>Payee → Category</h4><p>Example: map “Paid to Rahul” to Family. The mapping will be remembered next time.</p><div className="payee-category-list">{csvImport.payees.map(p=><label className="payee-category-row" key={p}><span title={p}>{p}</span><div className="other-category-selects"><select value={csvImport.payeeCategories[p]||'Other'} onChange={e=>updatePayeeCategory(p,e.target.value)}>{categoryOptions.map(c=><option key={c}>{c}</option>)}</select>{csvImport.payeeCategories[p]&&csvImport.payeeCategories[p]!=='Other'&&<select value={csvImport.payeeSubcategories?.[p]||''} onChange={e=>updatePayeeSubcategory(p,e.target.value)}><option value="">No subcategory</option>{subcategoryOptions(csvImport.payeeCategories[p]).map(sub=><option key={sub}>{sub}</option>)}</select>}</div></label>)}</div></div>
           <div className="mapper-preview"><b>Preview (first 5 rows)</b><div className="table-scroll"><table><thead><tr><th>Date</th><th>Payee</th><th>Description</th><th>Transaction type</th><th>Category</th><th className="right">Amount</th></tr></thead><tbody>{csvImport.rows.slice(0,5).map((r,i)=>{const m=csvImport.mapping,p=String((m.payee?r[m.payee]:'')||(m.description?r[m.description]:'')||'Unknown payee').trim();return <tr key={i}><td>{m.date?r[m.date]:''}</td><td>{p}</td><td>{m.description?r[m.description]:''}</td><td>{m.type?r[m.type]:''}</td><td>{csvImport.payeeCategories[p]||'Other'}</td><td className="right">{m.amount?r[m.amount]:''}</td></tr>})}</tbody></table></div></div>
-          <div className="mapper-actions"><button type="button" className="secondary-button" onClick={()=>setCsvImport(null)}>Cancel</button><button type="button" className="primary-button" onClick={confirmCsvImport}>Confirm and import</button></div></div>}
+          {csvImport.preview&&<div className="mapper-preview duplicate-review"><div className="panel-heading"><div><b>Import review</b><p>{csvImport.preview.filter(t=>!t.duplicate).length} new · {csvImport.preview.filter(t=>t.duplicate).length} duplicates · {csvImport.preview.filter(t=>t.included).length} selected</p></div><button type="button" className="secondary-button" onClick={()=>setCsvImport(c=>({...c,preview:null}))}>Recheck</button></div><div className="table-scroll"><table><thead><tr><th>Include</th><th>Date</th><th>Payee</th><th>Description</th><th>Category</th><th>Amount</th><th>Status</th></tr></thead><tbody>{csvImport.preview.map(t=><tr key={t.id} style={{background:t.duplicate?'#fff8ed':undefined}}><td><input type="checkbox" checked={t.included} onChange={e=>setCsvImport(c=>({...c,preview:c.preview.map(x=>x.id===t.id?{...x,included:e.target.checked}:x)}))}/></td><td>{t.date}</td><td>{t.payee}</td><td>{t.description}</td><td>{t.category}{t.subcategory?` / ${t.subcategory}`:''}</td><td>{money(t.amount)}</td><td><span className={t.duplicate?'duplicate-status':'new-status'}>{t.duplicate?'Duplicate · excluded':'New · included'}</span></td></tr>)}</tbody></table></div><div className="mapper-actions"><button type="button" className="secondary-button" onClick={()=>setCsvImport(c=>({...c,preview:c.preview.map(t=>({...t,included:!t.duplicate}))}))}>Select new only</button><button type="button" className="secondary-button" onClick={()=>setCsvImport(c=>({...c,preview:c.preview.map(t=>({...t,included:true}))}))}>Include all</button></div></div>}
+          <div className="mapper-actions"><button type="button" className="secondary-button" onClick={()=>setCsvImport(null)}>Cancel</button><button type="button" className="primary-button" onClick={confirmCsvImport}>{csvImport.preview?`Import ${csvImport.preview.filter(t=>t.included).length} selected`:'Check duplicates'}</button></div></div>}
         {activeScreen==='insights'&&<><div className="welcome"><div><p className="eyebrow">SPENDWISE INTELLIGENCE</p><h1>AI spending insights</h1><p className="muted">Ask questions and explore practical insights from your selected financial data.</p></div><button className="secondary-button" onClick={refresh}><RefreshCw size={15}/> Refresh data</button></div>
       {error&&<div className="notice">{error}</div>}
       <section className="ai-insights-panel panel">
@@ -495,7 +501,7 @@ export default function App() {
           <label>Min amount<input type="number" min="0" placeholder="Any" value={minAmount} onChange={e=>setMinAmount(e.target.value)}/></label><label>Max amount<input type="number" min="0" placeholder="Any" value={maxAmount} onChange={e=>setMaxAmount(e.target.value)}/></label>
           <button className="secondary-button clear-filters" onClick={clearTransactionFilters}>Clear filters</button>
         </div><div className="transaction-group-toolbar"><div><b>{selectedTransactionIds.length} selected</b><small>Select related payments and reimbursements to group them.</small></div><button type="button" className="primary-button" disabled={!selectedTransactionIds.length} onClick={openGroupDialog}><Tags size={15}/> Group selected</button></div><div className="table-tools transaction-grid-tools"><span>{filtered.length} of {data.transactions.length} transactions</span><div className="column-picker-wrap"><button type="button" className="secondary-button column-picker-trigger" onClick={()=>setShowColumnPicker(v=>!v)}><SlidersHorizontal size={15}/> Columns <ChevronDown size={14}/></button>{showColumnPicker&&<><button type="button" className="column-picker-backdrop" aria-label="Close column options" onClick={()=>setShowColumnPicker(false)}></button><div className="column-picker-menu"><div className="column-picker-head"><b>Show / hide columns</b><button type="button" onClick={()=>setShowColumnPicker(false)} aria-label="Close">×</button></div><div className="column-picker-actions"><button type="button" onClick={()=>setAllTransactionColumnsVisible(true)}>Show all</button><button type="button" onClick={()=>setAllTransactionColumnsVisible(false)}>Hide all</button></div>{transactionColumnOptions.map(col=><label className="column-picker-option" key={col.key}><input type="checkbox" checked={transactionGridApi?.getColumn(col.key)?.isVisible()??true} onChange={e=>setTransactionColumnVisible(col.key,e.target.checked)}/><span>{col.label}</span></label>)}<p>Choose which columns appear in the grid.</p></div></>}</div></div>
-        <div className="spendwise-grid ag-theme-quartz"><AgGridReact theme="legacy" onGridReady={e=>setTransactionGridApi(e.api)} rowData={filtered} columnDefs={transactionColumns} defaultColDef={{sortable:true,filter:true,floatingFilter:true,resizable:true,wrapHeaderText:true,autoHeaderHeight:true,menuTabs:['filterMenuTab','generalMenuTab','columnsMenuTab']}} pagination={true} paginationPageSize={20} paginationPageSizeSelector={[20]} animateRows={true} ensureDomOrder={true} rowHeight={54} headerHeight={48} suppressCellFocus={true} enableCellTextSelection={true} suppressCellFocus={true} domLayout="autoHeight" overlayNoRowsTemplate="No transactions match your filters."/></div>
+        <div className="spendwise-grid ag-theme-quartz"><AgGridReact theme="legacy" onGridReady={e=>setTransactionGridApi(e.api)} rowData={filtered} columnDefs={transactionColumns} defaultColDef={{sortable:true,filter:true,floatingFilter:true,resizable:true,wrapHeaderText:true,autoHeaderHeight:true,menuTabs:['filterMenuTab','generalMenuTab','columnsMenuTab']}} pagination={true} paginationPageSize={20} paginationPageSizeSelector={[20]} animateRows={true} ensureDomOrder={true} rowHeight={54} headerHeight={48} suppressCellFocus={true} enableCellTextSelection={true} domLayout="autoHeight" overlayNoRowsTemplate="No transactions match your filters."/></div>
         <div className="transaction-mobile-list">
           {filtered.slice((transactionPage-1)*transactionPageSize,transactionPage*transactionPageSize).map((t,i)=><article className="transaction-mobile-card" key={t.id}>
             <div className="transaction-mobile-main"><input className="transaction-select-checkbox" type="checkbox" aria-label="Select transaction" checked={selectedTransactionIds.includes(t.id)} onChange={()=>toggleTransactionSelection(t.id)}/> <div className="transaction-mobile-icon" style={{'--transaction-accent':t.type==='income'?'#079669':COLORS[(categoryOptions.indexOf(t.category)+COLORS.length)%COLORS.length]}}>{(t.category||'O').trim().charAt(0).toUpperCase()}</div><div className="transaction-mobile-copy"><b>{t.description||t.payee||'Transaction'}</b><span>{t.category||'Other'}{t.subcategory? ` · ${t.subcategory}`:''}</span><small>{t.date?new Date(t.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'Date unavailable'}{t.payee? ` · ${t.payee}`:''}</small></div><strong className={t.type==='income'?'mobile-amount-income':'mobile-amount-expense'}>{t.type==='income'?'+':'−'}{money(t.amount)}</strong></div>
