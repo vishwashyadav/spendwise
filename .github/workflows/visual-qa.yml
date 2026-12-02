@@ -1,5 +1,7 @@
 name: Spendwise visual QA
 on:
+  push:
+    branches: [qa/visual-review-all-screens]
   pull_request:
     branches: [main]
   workflow_dispatch:
