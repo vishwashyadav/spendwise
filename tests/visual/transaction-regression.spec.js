@@ -209,13 +209,13 @@ test('create and remove categories and subcategories safely', async ({ page }) =
 
   await page.getByPlaceholder('New category name').fill('QA Custom Category');
   await page.getByRole('button', { name: 'Add category' }).click();
-  await expect(page.getByText('QA Custom Category', { exact: true })).toBeVisible();
+  await expect(page.locator('.category-admin-row').filter({ hasText: 'QA Custom Category' })).toBeVisible();
 
   await page.getByPlaceholder('New subcategory name').fill('QA Milk Variant');
   await page.getByRole('button', { name: 'Add subcategory' }).click();
-  await expect(page.getByText('QA Milk Variant', { exact: true })).toBeVisible();
+  await expect(page.locator('.subcategory-chip').filter({ hasText: 'QA Milk Variant' })).toBeVisible();
   await page.getByRole('button', { name: 'Delete QA Milk Variant' }).click();
-  await expect(page.getByText('QA Milk Variant', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.subcategory-chip').filter({ hasText: 'QA Milk Variant' })).toHaveCount(0);
 
   // Groceries is in use by seeded transactions, so deletion must require
   // a replacement and reassign existing records rather than orphan them.
@@ -270,6 +270,6 @@ test('AI assistant sends a starter question and renders its answer and tool trac
   await page.getByRole('button', { name: 'Where does my money go?' }).click();
   await expect(page.getByText('Which categories cost me the most?')).toBeVisible();
   await expect(page.getByText('Your largest demo spending category is Groceries.')).toBeVisible();
-  await expect(page.getByText('search transactions')).toBeVisible();
-  await expect(page.getByText('calculate category totals')).toBeVisible();
+  await expect(page.getByText('search transactions', { exact: true })).toBeVisible();
+  await expect(page.getByText('calculate category totals', { exact: true })).toBeVisible();
 });
