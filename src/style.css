@@ -1665,3 +1665,13 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
  .transaction-data-heading .transaction-view-switch{width:100%;justify-content:flex-start;flex-wrap:wrap}
  .transaction-data-heading .transaction-view-switch button{flex:1;justify-content:center}
 }
+
+
+/* Transactions page: keep only the two collapsible cards, without a third outer panel. */
+.transactions-page-shell{width:100%;min-width:0;margin:0;background:transparent;border:0;box-shadow:none;padding:0}
+.transactions-page-panel{display:flex;flex-direction:column;gap:0}
+.collapsible-section-heading-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:62px;padding-right:16px}
+.collapsible-section-heading-row>.collapsible-section-heading{flex:1;min-width:0}
+.collapsible-section-actions{display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto}
+.transaction-collapsible-data .collapsible-section-heading-row{flex-wrap:wrap}
+@media(max-width:700px){.collapsible-section-heading-row{align-items:flex-start;flex-direction:column;padding:0 12px 12px}.collapsible-section-heading-row>.collapsible-section-heading{width:100%}.collapsible-section-actions{width:100%;padding-left:0}.transaction-view-switch{flex-wrap:wrap}}
