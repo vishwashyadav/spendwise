@@ -150,3 +150,45 @@ test('group selected transactions without merging their original records', async
   await page.getByRole('button', { name: 'Transactions' }).first().click();
   await expect(page.locator('.minimal-transactions-footer')).toContainText('45 transactions');
 });
+
+
+test('PhonePe CSV import detects duplicates before saving and excludes them by default', async ({ page }) => {
+  await page.getByRole('button', { name: 'Import CSV' }).first().click();
+  const csv = [
+    'PhonePe Transaction History',
+    'Account: Demo account',
+    'Date,Amount,Transaction Type,Transaction Details,UTR',
+    '02/12/2026,850,DEBIT,Paid to Rahul,UTR-QA-001',
+    '02/12/2026,850,DEBIT,Paid to Rahul,UTR-QA-001'
+  ].join('\\n');
+
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'phonepe-qa.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csv)
+  });
+  await expect(page.getByRole('heading', { name: 'Map CSV columns and payee categories' })).toBeVisible();
+  await expect(page.getByText('phonepe-qa.csv · 2 rows · 1 payees')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Check duplicates' }).click();
+  await expect(page.getByText(/2 transactions · 1 new · 1 duplicates · 1 selected/)).toBeVisible();
+  await expect(page.getByText('New', { exact: true })).toBeVisible();
+  await expect(page.getByText('Duplicate', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import 1 selected' })).toBeVisible();
+  await page.getByRole('button', { name: 'Import 1 selected' }).click();
+
+  await expect(page.getByText(/Imported 1 transactions; 1 excluded \(1 detected duplicates\)\./)).toBeVisible();
+  await expect(page.locator('.minimal-transactions-footer')).toContainText('46 transactions');
+
+  await page.getByRole('button', { name: 'Import CSV' }).first().click();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'phonepe-qa.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csv)
+  });
+  await expect(page.getByRole('heading', { name: 'Map CSV columns and payee categories' })).toBeVisible();
+  await page.getByRole('button', { name: 'Check duplicates' }).click();
+  await expect(page.getByText(/2 transactions · 0 new · 2 duplicates · 0 selected/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import 0 selected' })).toBeVisible();
+  await expect(page.locator('.minimal-transactions-footer')).toContainText('46 transactions');
+});
