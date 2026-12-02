@@ -52,6 +52,12 @@ test.beforeEach(async ({ page }) => {
     });
   });
 
+  await page.route('**/api/agent', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ reply: 'Your largest demo spending category is Groceries.', toolsUsed: ['search_transactions', 'calculate_category_totals'] })
+  }));
+
   await page.route('**/api/insights', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -194,4 +200,76 @@ test('PhonePe CSV import detects duplicates before saving and excludes them by d
   await expect(page.getByRole('button', { name: 'Import 0 selected' })).toBeVisible();
   await page.getByRole('button', { name: 'Transactions' }).first().click();
   await expect(page.locator('.minimal-transactions-footer')).toContainText('46 transactions');
+});
+
+
+test('create and remove categories and subcategories safely', async ({ page }) => {
+  await page.getByRole('button', { name: 'Manage Categories' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Manage categories' })).toBeVisible();
+
+  await page.getByPlaceholder('New category name').fill('QA Custom Category');
+  await page.getByRole('button', { name: 'Add category' }).click();
+  await expect(page.getByText('QA Custom Category', { exact: true })).toBeVisible();
+
+  await page.getByPlaceholder('New subcategory name').fill('QA Milk Variant');
+  await page.getByRole('button', { name: 'Add subcategory' }).click();
+  await expect(page.getByText('QA Milk Variant', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete QA Milk Variant' }).click();
+  await expect(page.getByText('QA Milk Variant', { exact: true })).toHaveCount(0);
+
+  // Groceries is in use by seeded transactions, so deletion must require
+  // a replacement and reassign existing records rather than orphan them.
+  const groceriesRow = page.locator('.category-admin-row').filter({ hasText: 'Groceries' });
+  await groceriesRow.getByRole('button', { name: 'Delete' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/contains transactions/)).toBeVisible();
+  await dialog.getByLabel('Move everything to').selectOption({ label: 'Food & Dining' });
+  await dialog.getByRole('button', { name: 'Confirm delete & recalculate' }).click();
+  await expect(page.locator('.category-admin-row').filter({ hasText: 'Groceries' })).toHaveCount(0);
+
+  const persisted = await page.evaluate(async () => (await fetch('/api/data')).json());
+  expect(persisted.data.categories).not.toContain('Groceries');
+  expect(persisted.data.transactions.some(t => t.category === 'Groceries')).toBeFalsy();
+  expect(persisted.data.transactions.some(t => t.category === 'Food & Dining')).toBeTruthy();
+});
+
+test('create, edit, search and unmap category mapping rules', async ({ page }) => {
+  await page.getByRole('button', { name: 'Manage Categories' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Category mapping rules' })).toBeVisible();
+
+  await page.getByPlaceholder('e.g. Zomato, Amazon, Rahul…').fill('Merchant 1');
+  await page.locator('.mapping-editor-form select').nth(0).selectOption({ label: 'Food & Dining' });
+  await page.getByRole('button', { name: 'Save mapping' }).click();
+  const saved = page.locator('.saved-mapping-row').filter({ hasText: 'Merchant 1' });
+  await expect(saved).toBeVisible();
+  await expect(saved).toContainText('Food & Dining');
+
+  const persistedAfterCreate = await page.evaluate(async () => (await fetch('/api/data')).json());
+  expect(persistedAfterCreate.data.transactions.find(t => t.payee === 'Merchant 1').category).toBe('Food & Dining');
+
+  await saved.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('heading', { name: 'Update category mapping' })).toBeVisible();
+  await page.locator('.mapping-editor-form select').nth(0).selectOption({ label: 'Transport' });
+  await page.getByRole('button', { name: 'Update rule' }).click();
+  await expect(page.locator('.saved-mapping-row').filter({ hasText: 'Merchant 1' })).toContainText('Transport');
+
+  await page.getByPlaceholder('Search payee or description…').fill('Merchant 1');
+  await expect(page.locator('.saved-mapping-row')).toHaveCount(1);
+  const updated = page.locator('.saved-mapping-row').filter({ hasText: 'Merchant 1' });
+  await updated.getByRole('button', { name: 'Unmap' }).click();
+  await expect(page.locator('.saved-mapping-row').filter({ hasText: 'Merchant 1' })).toHaveCount(0);
+
+  const persistedAfterRemove = await page.evaluate(async () => (await fetch('/api/data')).json());
+  expect(persistedAfterRemove.data.categoryMappings.some(m => m.matchText === 'Merchant 1')).toBeFalsy();
+  expect(persistedAfterRemove.data.transactions.find(t => t.payee === 'Merchant 1').category).toBe('Other');
+});
+
+test('AI assistant sends a starter question and renders its answer and tool trace', async ({ page }) => {
+  await page.getByRole('button', { name: 'AI Assistant' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Your AI finance assistant' })).toBeVisible();
+  await page.getByRole('button', { name: 'Where does my money go?' }).click();
+  await expect(page.getByText('Which categories cost me the most?')).toBeVisible();
+  await expect(page.getByText('Your largest demo spending category is Groceries.')).toBeVisible();
+  await expect(page.getByText('search transactions')).toBeVisible();
+  await expect(page.getByText('calculate category totals')).toBeVisible();
 });
