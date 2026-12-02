@@ -1405,6 +1405,9 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
 .minimal-transactions-grid .ag-cell{display:flex;align-items:center}
 .minimal-transactions-grid .ag-paging-panel{display:none}
 .transaction-row-menu{position:relative}
+/* Keep the open row action menu above AG Grid's center viewport so its buttons remain clickable. */
+.ag-row:has(.transaction-row-menu[open]){z-index:1000!important}
+.ag-cell:has(.transaction-row-menu[open]){z-index:1001!important;overflow:visible!important}
 .transaction-row-menu summary{display:grid;width:34px;height:34px;place-items:center;border:1px solid transparent;border-radius:9px;color:#657b91;font-size:17px;font-weight:800;letter-spacing:1px;list-style:none;cursor:pointer}
 .transaction-row-menu summary::-webkit-details-marker{display:none}
 .transaction-row-menu[open] summary,.transaction-row-menu summary:hover{border-color:#e2e8f0;background:#f7f9fc}
