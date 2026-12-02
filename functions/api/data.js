@@ -17,14 +17,20 @@ export async function onRequestPut({request,env}) {
   if(!data||!Array.isArray(data.transactions)||typeof data.rules!=='object')return json({error:'Invalid Spendwise data format'},400);
   if(data.transactions.length>20000)return json({error:'Transaction limit exceeded'},413);
   const url=API+'/repos/'+repo(env)+'/contents/'+path;
-  const current=await fetch(url,{headers:headers(env)});
-  if(!current.ok)return json({error:'Could not read current data version.'},current.status);
-  const existing=await current.json();
   const bytes=new TextEncoder().encode(JSON.stringify({...data,schemaVersion:1},null,2));
   let binary=''; for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
   const content=btoa(binary);
-  const saved=await fetch(url,{method:'PUT',headers:{...headers(env),'Content-Type':'application/json'},body:JSON.stringify({message:'Update Spendwise personal expenditure data',content,sha:existing.sha})});
-  if(!saved.ok)return json({error:'GitHub could not save your data.',details:await saved.text()},saved.status);
-  const result=await saved.json();
-  return json({ok:true,sha:result.content?.sha});
+  // Re-read the latest blob SHA before writing. If another save wins the race, retry once.
+  for(let attempt=0;attempt<2;attempt++){
+    const current=await fetch(url,{headers:headers(env)});
+    if(!current.ok)return json({error:'Could not read current data version.',details:await current.text(),githubStatus:current.status},current.status);
+    const existing=await current.json();
+    const saved=await fetch(url,{method:'PUT',headers:{...headers(env),'Content-Type':'application/json'},body:JSON.stringify({message:'Update Spendwise personal expenditure data',content,sha:existing.sha})});
+    if(saved.ok){const result=await saved.json();return json({ok:true,sha:result.content?.sha});}
+    const details=await saved.text();
+    if(saved.status===409&&attempt===0)continue;
+    let githubMessage=details;try{githubMessage=JSON.parse(details).message||details;}catch{}
+    return json({error:'GitHub could not save your data.',details:githubMessage,githubStatus:saved.status},saved.status);
+  }
+  return json({error:'GitHub could not save your data. Please retry.',githubStatus:409},409);
 }
