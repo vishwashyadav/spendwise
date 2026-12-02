@@ -512,12 +512,40 @@ export default function App() {
   }
   function exportCsv(){const csv=Papa.unparse(data.transactions);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='spendwise-transactions.csv';a.click();URL.revokeObjectURL(a.href);}
   async function logout(){await fetch('/api/auth/logout',{method:'POST'});setUser(null);setData(initial);}
-  return <div className="app-shell">
-    <header className="topbar"><button type="button" className="brand brand-menu-trigger" aria-label="Open navigation menu" aria-expanded={navOpen} onClick={()=>setNavOpen(v=>!v)}><div className="brand-icon"><Wallet size={21}/></div><div><b>Spendwise</b><small>Personal finance, made clear</small><span className="app-version" title="Spendwise release 0.3.0 · CSV import header detection update" style={{display:"inline-block",marginTop:3,fontSize:10,lineHeight:1.2,fontWeight:600,letterSpacing:"0.02em",color:"#7666e8",background:"#f1efff",border:"1px solid #e3dfff",borderRadius:5,padding:"2px 6px"}}>v{APP_VERSION} · {BUILD_ID}</span></div></button>
-      <div className="auth-actions">{user?<><span className="sync-state">{syncing?<RefreshCw size={14} className="spin"/>:<ShieldCheck size={14}/>} {syncing?'Syncing':'Private sync'}</span><span className="user-label">{user.login}</span><button className="icon-button" title="Sign out" onClick={logout}><LogOut size={17}/></button></>:<a className="primary-button" href="/api/auth/login"><LogIn size={16}/> Sign in with GitHub</a>}</div>
-    </header>
-    {navOpen&&<><button className="nav-drawer-backdrop" aria-label="Close navigation" onClick={()=>setNavOpen(false)}></button><nav className="nav-drawer" aria-label="Main navigation"><div className="nav-drawer-heading"><b>Menu</b><button type="button" className="icon-button" onClick={()=>setNavOpen(false)} aria-label="Close menu">×</button></div><button className={activeScreen==='dashboard'?'active':''} onClick={()=>{setActiveScreen('dashboard');setNavOpen(false)}}>Dashboard</button><button className={activeScreen==='insights'?'active':''} onClick={()=>{setActiveScreen('insights');setNavOpen(false)}}><Sparkles size={15}/> AI Insights</button><button className={activeScreen==='agent'?'active':''} onClick={()=>{setActiveScreen('agent');setNavOpen(false)}}><Sparkles size={15}/> AI Agent</button><button className={activeScreen==='transactions'?'active':''} onClick={()=>{setActiveScreen('transactions');setNavOpen(false)}}>Transactions</button><button className={activeScreen==='groups'?'active':''} onClick={()=>{setActiveScreen('groups');setNavOpen(false)}}><Tags size={15}/> Expense Groups ({expenseGroups.length})</button><button className={activeScreen==='import'?'active':''} onClick={()=>{setCsvImport(null);setActiveScreen('import');setNavOpen(false)}}>Import CSV</button><button className={activeScreen==='mapping'?'active':''} onClick={()=>{setActiveScreen('mapping');setNavOpen(false)}}>Categorize Other ({data.transactions.filter(t=>t.category==='Other').length})</button><button className={activeScreen==='categories'?'active':''} onClick={()=>{setActiveScreen('categories');setNavOpen(false)}}>Manage Categories</button></nav></>}
-    <main className={`main ${activeScreen==='import'?'import-mode':activeScreen==='mapping'?'mapping-mode':activeScreen==='transactions'?'transactions-mode':activeScreen==='insights'?'insights-mode':activeScreen==='agent'?'agent-mode':activeScreen==='groups'?'groups-mode':'dashboard-mode'}`}>
+  const pageTitles={dashboard:"Overview",transactions:"Transactions",import:"Import CSV",groups:"Expense Groups",insights:"AI Insights",agent:"AI Assistant",mapping:"Categorize Other",categories:"Categories"};
+  const navigate=(screen)=>{setActiveScreen(screen);setNavOpen(false);if(screen==="import")setCsvImport(null);};
+  return <div className="app-shell premium-shell">
+    <a className="skip-link" href="#main-content">Skip to main content</a>
+    <aside className="app-sidebar" aria-label="Primary navigation">
+      <div className="sidebar-brand"><span className="sidebar-brand-mark"><Wallet size={21}/></span><span><b>Spendwise</b><small>Personal finance</small></span></div>
+      <div className="sidebar-nav-group"><span className="sidebar-nav-label">WORKSPACE</span>
+        <button type="button" className={activeScreen==="dashboard"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("dashboard")}><Activity size={17}/>Overview</button>
+        <button type="button" className={activeScreen==="transactions"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("transactions")}><ReceiptText size={17}/>Transactions</button>
+        <button type="button" className={activeScreen==="groups"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("groups")}><WalletCards size={17}/>Expense Groups<span className="sidebar-count">{expenseGroups.length}</span></button>
+        <button type="button" className={activeScreen==="import"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("import")}><Upload size={17}/>Import CSV</button>
+      </div>
+      <div className="sidebar-nav-group"><span className="sidebar-nav-label">INTELLIGENCE</span>
+        <button type="button" className={activeScreen==="insights"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("insights")}><TrendingUp size={17}/>AI Insights</button>
+        <button type="button" className={activeScreen==="agent"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("agent")}><Sparkles size={17}/>AI Assistant</button>
+      </div>
+      <div className="sidebar-nav-group"><span className="sidebar-nav-label">CATEGORIZATION</span>
+        <button type="button" className={activeScreen==="mapping"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("mapping")}><Tags size={17}/>Categorize Other<span className="sidebar-count">{data.transactions.filter(t=>t.category==="Other").length}</span></button>
+        <button type="button" className={activeScreen==="categories"?"sidebar-link active":"sidebar-link"} onClick={()=>navigate("categories")}><SlidersHorizontal size={17}/>Manage Categories</button>
+      </div>
+      <div className="sidebar-spacer"/>
+      <div className="sidebar-account">
+        <div className="sidebar-sync-indicator">{syncing?<RefreshCw size={14} className="spin"/>:<ShieldCheck size={14}/>}<span>{syncing?"Syncing changes":user?"Private sync connected":"Private data workspace"}</span></div>
+        {user?<div className="sidebar-user"><span className="sidebar-avatar">{String(user.login||"U").slice(0,1).toUpperCase()}</span><span><b>{user.login}</b><small>GitHub account</small></span><button type="button" className="sidebar-signout" onClick={logout} aria-label="Sign out"><LogOut size={16}/></button></div>:<a className="sidebar-login" href="/api/auth/login"><LogIn size={16}/>Sign in with GitHub</a>}
+      </div>
+    </aside>
+    <div className="app-main-column">
+      <header className="topbar premium-topbar">
+        <div className="topbar-page-title"><span className="topbar-context">SPENDWISE WORKSPACE</span><h1>{pageTitles[activeScreen]||"Overview"}</h1></div>
+        <div className="auth-actions"><span className="sync-state">{syncing?<RefreshCw size={14} className="spin"/>:<ShieldCheck size={14}/>}<span>{syncing?"Syncing":user?"Private sync":"Not signed in"}</span></span><button type="button" className="primary-button topbar-add-button" onClick={()=>{setActiveScreen("transactions");setShowForm(true);}}><Plus size={16}/>Add transaction</button></div>
+      </header>
+      {error&&<div className="global-notice" role="status">{error}</div>}
+      {navOpen&&<div className="mobile-more-menu" role="menu"><button type="button" onClick={()=>navigate("import")}>Import CSV</button><button type="button" onClick={()=>navigate("insights")}>AI Insights</button><button type="button" onClick={()=>navigate("agent")}>AI Assistant</button><button type="button" onClick={()=>navigate("mapping")}>Categorize Other</button><button type="button" onClick={()=>navigate("categories")}>Manage Categories</button></div>}
+    <main id="main-content" className={`main ${activeScreen==="import"?"import-mode":activeScreen==="mapping"?"mapping-mode":activeScreen==="transactions"?"transactions-mode":activeScreen==="insights"?"insights-mode":activeScreen==="agent"?"agent-mode":activeScreen==="groups"?"groups-mode":"dashboard-mode"}`}>
       {activeScreen==='dashboard'&&<><div className="welcome"><div><p className="eyebrow">YOUR MONEY OVERVIEW</p><h1>Spending at a glance</h1><p className="muted">Charts and transactions update together using the filters below.</p></div><button className="secondary-button" onClick={refresh}><RefreshCw size={15}/> Refresh</button></div>
       {error&&<div className="notice">{error}</div>}
       {!user&&<div className="login-banner"><ShieldCheck size={20}/><div><b>Your data stays private</b><p>Sign in with the authorized GitHub account to load and sync your private data repository.</p></div><a href="/api/auth/login">Continue with GitHub →</a></div>}
@@ -646,5 +674,13 @@ export default function App() {
       {deleteTarget&&<div className="transaction-delete-overlay" role="presentation"><div className="transaction-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-transaction-title"><h3 id="delete-transaction-title">Delete transaction?</h3><p>This will permanently remove <b>{deleteTarget.description||'this transaction'}</b> ({money(deleteTarget.amount)}) from your private Spendwise data.</p><div className="category-dialog-actions"><button type="button" className="secondary-button" onClick={()=>setDeleteTarget(null)}>Cancel</button><button type="button" className="primary-button danger-button" onClick={()=>deleteTransaction(deleteTarget)}><Trash2 size={15}/> Delete transaction</button></div></div></div>}
       <footer>Spendwise · Private data stored in your GitHub repository · <a href="https://github.com/vishwashyadav/spendwise-data" target="_blank" rel="noreferrer">Data repository</a></footer>
     </main>
+    <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+      <button type="button" className={activeScreen==="dashboard"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("dashboard")}><Activity size={19}/><span>Home</span></button>
+      <button type="button" className={activeScreen==="transactions"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("transactions")}><ReceiptText size={19}/><span>Activity</span></button>
+      <button type="button" className="mobile-nav-add" onClick={()=>{setActiveScreen("transactions");setShowForm(true);setNavOpen(false);}} aria-label="Add transaction"><Plus size={22}/></button>
+      <button type="button" className={activeScreen==="groups"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("groups")}><WalletCards size={19}/><span>Groups</span></button>
+      <button type="button" className={navOpen?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>setNavOpen(v=>!v)} aria-expanded={navOpen}><SlidersHorizontal size={19}/><span>More</span></button>
+    </nav>
+    </div>
   </div>;
 }
