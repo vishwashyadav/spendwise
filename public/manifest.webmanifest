@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Spendwise — Personal Finance",
+  "short_name": "Spendwise",
+  "description": "A private personal expenditure tracker.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f4f7fa",
+  "theme_color": "#315f86",
+  "icons": [
+    {
+      "src": "/icons/spendwise.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
