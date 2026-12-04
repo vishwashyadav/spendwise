@@ -1,0 +1,223 @@
+/* Mobile transaction workspace: compact, scannable rows inspired by the supplied reference. */
+@media (max-width: 760px) {
+  .transactions-mode {
+    padding: 14px 12px calc(92px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .transactions-page-shell {
+    min-width: 0;
+  }
+
+  .transactions-page-panel {
+    padding: 12px 10px;
+    border-radius: 16px;
+  }
+
+  .transactions-page-panel .transaction-collapsible-filter,
+  .transactions-page-panel .transaction-collapsible-data {
+    border-radius: 16px;
+    box-shadow: 0 3px 14px rgba(27, 46, 67, 0.045);
+  }
+
+  .transactions-page-panel .transaction-collapsible-filter {
+    margin-bottom: 12px;
+  }
+
+  .transactions-page-panel .transaction-collapsible-data .collapsible-section-content {
+    padding: 0 10px 12px;
+  }
+
+  .transactions-page-panel .transaction-grouped-list {
+    overflow: hidden;
+    border: 1px solid #e5eaf0;
+    border-radius: 16px;
+    background: #fff;
+  }
+
+  .transactions-page-panel .transaction-month-group + .transaction-month-group {
+    border-top: 1px solid #e5eaf0;
+  }
+
+  .transactions-page-panel .transaction-month-heading,
+  .transactions-page-panel .transaction-day-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 14px 8px;
+  }
+
+  .transactions-page-panel .transaction-month-heading h3,
+  .transactions-page-panel .transaction-day-heading span {
+    margin: 0;
+    color: #64758a;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .transactions-page-panel .transaction-month-heading strong,
+  .transactions-page-panel .transaction-day-heading strong {
+    color: #8492a3;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .transactions-page-panel .transaction-day-group + .transaction-day-group {
+    border-top: 1px solid #e5eaf0;
+  }
+
+  .transactions-page-panel .transaction-day-rows {
+    display: grid;
+    gap: 2px;
+    padding: 0 8px 8px;
+  }
+
+  .transactions-page-panel .transaction-redesign-row {
+    min-width: 0;
+    min-height: 76px;
+    padding: 11px 9px;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    background: #fff;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .transactions-page-panel .transaction-redesign-row.is-selected {
+    border-color: #dce8f1;
+    background: #eaf2f8;
+  }
+
+  .transactions-page-panel .transaction-row-copy {
+    min-width: 0;
+  }
+
+  .transactions-page-panel .transaction-row-copy > b {
+    overflow: hidden;
+    color: #172b3d;
+    font-size: 13px;
+    font-weight: 750;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .transactions-page-panel .transaction-row-copy > span {
+    overflow: hidden;
+    color: #718096;
+    font-size: 11px;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .transactions-page-panel .transaction-row-date {
+    color: #8795a5;
+    font-size: 10px;
+  }
+
+  .transactions-page-panel .transaction-row-expense,
+  .transactions-page-panel .transaction-row-income {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .transactions-page-panel .transaction-row-expense {
+    color: #172b3d;
+  }
+
+  .transactions-page-panel .transaction-row-income {
+    color: #07835e;
+  }
+
+  /* Give the existing category icon slot a consistent colored tile on small screens. */
+  .transactions-page-panel .transaction-mobile-icon,
+  .transactions-page-panel .transaction-row-icon {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    place-items: center;
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--transaction-accent, #315f86) 12%, white);
+    color: var(--transaction-accent, #315f86);
+  }
+
+  .transactions-page-panel .transaction-select-cell {
+    display: grid;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border-radius: 13px;
+    background: #f0f3f6;
+  }
+
+  .transactions-page-panel .transaction-select-cell input {
+    width: 20px;
+    height: 20px;
+    accent-color: #315f86;
+  }
+
+  .transactions-page-panel .transaction-group-toolbar {
+    position: fixed;
+    z-index: 90;
+    right: 12px;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    left: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    padding: 10px;
+    border: 1px solid #23394d;
+    border-radius: 18px;
+    background: #172b3d;
+    box-shadow: 0 12px 32px rgba(23, 43, 61, 0.22);
+    color: #fff;
+  }
+
+  .transactions-page-panel .transaction-group-toolbar > div {
+    min-width: 0;
+    color: #fff;
+  }
+
+  .transactions-page-panel .transaction-group-toolbar b,
+  .transactions-page-panel .transaction-group-toolbar small {
+    color: inherit;
+  }
+
+  .transactions-page-panel .transaction-group-toolbar button {
+    min-height: 40px;
+    flex: 0 0 auto;
+    padding: 8px 11px;
+  }
+}
+
+@media (max-width: 380px) {
+  .transactions-page-panel .transaction-redesign-row {
+    gap: 7px;
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+
+  .transactions-page-panel .transaction-row-copy > b {
+    font-size: 12px;
+  }
+
+  .transactions-page-panel .transaction-row-expense,
+  .transactions-page-panel .transaction-row-income {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transactions-page-panel .transaction-redesign-row {
+    transition: none;
+  }
+}
