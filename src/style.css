@@ -1807,3 +1807,28 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
   .premium-shell{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
   .main{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
 }
+
+
+/* Shared collapsible filter panel used by Dashboard and Transactions. */
+.shared-transaction-filter{margin:0 0 16px;overflow:visible}
+.shared-transaction-filter .collapsible-section-content{padding:0 18px 18px}
+.shared-transaction-filter .collapsible-section-heading-row{min-height:60px}
+.shared-filter-actions{display:flex;align-items:center;gap:12px;color:var(--muted,#718096);font-size:11px;white-space:nowrap}
+.shared-filter-actions button{border:0;background:transparent;color:var(--accent,#315f86);font:600 11px 'DM Sans',sans-serif;cursor:pointer}
+.shared-filter-actions button:disabled{opacity:.4;cursor:not-allowed}
+.shared-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.shared-filter-field{display:flex;flex-direction:column;gap:6px;min-width:0;color:var(--text-secondary,#64748b);font-size:11px;font-weight:650}
+.shared-filter-field>span{line-height:1.3}
+.shared-filter-field input,.shared-filter-field select{width:100%;min-width:0;height:40px;padding:0 11px;border:1px solid var(--border,#dfe6ee);border-radius:9px;background:var(--surface,#fff);color:var(--text,#263445);font:500 12px 'DM Sans',sans-serif;outline:none}
+.shared-filter-field input:focus,.shared-filter-field select:focus{border-color:var(--accent,#6689aa);box-shadow:0 0 0 3px rgba(49,95,134,.09)}
+.shared-filter-search{grid-column:span 2}
+.shared-filter-input{display:flex;align-items:center;gap:9px;height:40px;padding:0 11px;border:1px solid var(--border,#dfe6ee);border-radius:9px;background:var(--surface,#fff);color:var(--muted,#8795a5)}
+.shared-filter-input input{height:100%;padding:0;border:0;background:transparent;box-shadow:none!important}
+.shared-filter-input:focus-within{border-color:var(--accent,#6689aa);box-shadow:0 0 0 3px rgba(49,95,134,.09)}
+@media(max-width:760px){.shared-transaction-filter .collapsible-section-content{padding:0 12px 14px}.shared-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.shared-filter-search{grid-column:1/-1}.shared-filter-actions{gap:8px}.shared-transaction-filter .collapsible-section-heading-row{flex-direction:row;align-items:center;padding:0 12px}.shared-transaction-filter .collapsible-section-heading-row>.collapsible-section-heading{width:auto}.shared-transaction-filter .collapsible-section-actions{width:auto;padding:0}}
+@media(max-width:420px){.shared-filter-grid{grid-template-columns:1fr}.shared-filter-search{grid-column:auto}.shared-filter-actions>span{font-size:10px}}
+/* Flatten nested filter wrappers: retain the collapsible Filters card only. */
+.shared-transaction-filter .transaction-filter-section,.shared-transaction-filter .minimal-transaction-filters,.shared-transaction-filter .transaction-filters,.shared-transaction-filter .ag-filter-toolbar,.transaction-collapsible-filter .transaction-filter-section,.transaction-collapsible-filter .minimal-transaction-filters,.transaction-collapsible-filter .transaction-filters,.transaction-collapsible-filter .ag-filter-toolbar{margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.shared-transaction-filter .collapsible-section-content,.transaction-collapsible-filter .collapsible-section-content{padding:0 20px 20px}
+.shared-transaction-filter .shared-filter-grid{padding:0;border:0;border-radius:0;background:transparent}
+@media(max-width:650px){.shared-transaction-filter .collapsible-section-content,.transaction-collapsible-filter .collapsible-section-content{padding:0 12px 14px}}
