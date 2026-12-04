@@ -5,11 +5,12 @@ import './style.css';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(error => {
-      console.error('Spendwise offline support could not be enabled:', error);
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
       .then(registration => registration.update())
-      .catch(error => console.error('Spendwise app update check failed:', error));
-    });
+      .catch(error => {
+        console.error('Spendwise service worker update failed:', error);
+      });
   });
 }
 
