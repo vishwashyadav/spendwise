@@ -167,6 +167,15 @@ export default function App() {
   const [selectedTransactionIds,setSelectedTransactionIds]=useState([]);
   const [openTransactionMenuId,setOpenTransactionMenuId]=useState(null);
   const [transactionView,setTransactionView]=useState(()=>{try{return localStorage.getItem('spendwise.transactionView')==='classic'?'classic':'redesigned';}catch{return 'redesigned';}});
+  // The mobile transaction experience always uses redesigned cards. Preserve
+  // the desktop preference, but restore cards whenever the viewport is mobile.
+  useEffect(()=>{
+    const mobileQuery=window.matchMedia('(max-width: 700px)');
+    const applyMobileView=()=>{if(mobileQuery.matches)setTransactionView('redesigned');};
+    applyMobileView();
+    mobileQuery.addEventListener?.('change',applyMobileView);
+    return ()=>mobileQuery.removeEventListener?.('change',applyMobileView);
+  },[]);
   const [groupDialogOpen,setGroupDialogOpen]=useState(false);
   const [groupName,setGroupName]=useState('');
   const [groupCategory,setGroupCategory]=useState('Entertainment');
