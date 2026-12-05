@@ -7,8 +7,8 @@ A mobile-friendly personal expenditure tracker built with React + Vite and hoste
 - Manual income and expense entry
 - Payee-to-category rules remembered across imports
 - Monthly expense trend and category-wise breakdown
-- Private cross-device sync to a separate GitHub repository
-- GitHub OAuth sign-in restricted to one allowed account
+- Accounts with invite-only sign-up; each person's data is private to their account
+- Data stored in Cloudflare D1, synced across devices
 
 
 ## Expense Groups
@@ -17,41 +17,44 @@ Users can select multiple existing transactions and create an Expense Group, or 
 
 ## AI spending insights
 
-The **Ask AI** page can generate an on-demand spending report through a Cloudflare Pages Function at `/api/insights`. It sends only aggregated totals, month buckets and category summaries to the OpenAI API; it does not send transaction descriptions, payee names or raw transaction rows. The endpoint requires an authenticated Spendwise session and the server-side `OPENAI_API_KEY` secret. AI observations are informational and are not financial advice.
+The **Ask AI** page can generate an on-demand spending report through a Cloudflare Pages Function at `/api/insights`. It sends only aggregated totals, month buckets and category summaries to the OpenAI API; it does not send transaction descriptions, payee names or raw transaction rows. The endpoint requires a signed-in account with Ask AI enabled and the server-side `OPENAI_API_KEY` secret. AI observations are informational and are not financial advice.
 
 ## Architecture
-- This repository contains the public frontend and Cloudflare Pages Functions.
-- The private data repository is `vishwashyadav/spendwise-data`; data lives in `data/spendwise.json`.
-- The browser never receives the private repository access token.
-- OAuth sign-in uses the GitHub `read:user` scope; a separate fine-grained GitHub token, scoped only to the private data repository with Contents read/write, is held as a Cloudflare secret.
+- React + Vite frontend and Cloudflare Pages Functions (`functions/api`), hosted on Cloudflare Pages.
+- Data lives in **Cloudflare D1** (SQLite). Every row carries a `user_id`, and every query is scoped to the signed-in user.
+- Accounts use email + password (PBKDF2-SHA256 via Web Crypto) with an encrypted, HttpOnly session cookie. Sign-up is **invite-only**.
+- Tables are created automatically on first use (`functions/api/_schema.js`); no manual SQL is needed.
+- Saves send only what changed (`PATCH /api/data`), which keeps each request inside the Workers Free CPU limit.
 
 ## Deploy to Cloudflare Pages
-Connect this GitHub repository to Cloudflare Pages:
-- Build command: `npm run build`
-- Build output directory: `dist`
+Build command `npm run build`, output directory `dist`.
 
-Add these environment variables to the Pages project (Production and Preview as appropriate):
-- `GITHUB_CLIENT_ID`: GitHub OAuth App client ID
-- `GITHUB_CLIENT_SECRET`: GitHub OAuth App client secret (secret)
-- `GITHUB_ALLOWED_USER`: `vishwashyadav`
-- `GITHUB_DATA_REPO`: `vishwashyadav/spendwise-data`
-- `GITHUB_DATA_TOKEN`: fine-grained PAT restricted to the private data repo; Contents read/write only (secret)
-- `SESSION_SECRET`: long random secret (secret)
-- `OPENAI_API_KEY`: OpenAI API key used only by the server-side AI insights endpoint (secret). Create one in the OpenAI platform and add it under Cloudflare Pages → Settings → Variables and Secrets. Never add it as a `VITE_` variable.
+1. Create a D1 database (e.g. `spendwise-db`).
+2. In the Pages project: **Settings → Bindings → Add → D1 database**, variable name `DB`.
+3. In **Settings → Variables and Secrets** add:
+   - `SESSION_SECRET` — long random secret (secret).
+   - `ADMIN_SETUP_CODE` — used once to create the first (admin) account (secret).
+   - `OPENAI_API_KEY` — optional, for Ask AI (secret).
+   - `PASSWORD_ITERATIONS` — optional. Defaults to 30000 to fit the Workers Free 10 ms CPU limit; set `100000` on Workers Paid. Existing hashes upgrade at each user's next sign-in.
+4. Redeploy, open the app and create the admin account with `ADMIN_SETUP_CODE`.
+5. Invite people from **Account → Invites**. Each code works once and expires after 14 days.
 
-Create a GitHub OAuth App with:
-- Homepage URL: `https://YOUR-DOMAIN`
-- Authorization callback URL: `https://YOUR-DOMAIN/api/auth/callback`
-- Requested scope: `read:user` only
+Forgotten passwords: the admin resets them in **Account → People**, which shows a one-time temporary password. The user is asked to pick a new one after signing in.
 
-For the fine-grained PAT, select only the `spendwise-data` repository and grant Contents read/write. Store it only as the Cloudflare Pages secret `GITHUB_DATA_TOKEN`.
+Ask AI is on for the admin only. The admin can switch it on per person in **Account → People**.
 
-Never put OAuth secrets, the data token, or session secret in Vite variables or frontend code.
+### Moving data from the old GitHub data repo
+While `GITHUB_DATA_TOKEN` (and optionally `GITHUB_DATA_REPO`) are still set, the admin can use **Account → Move data from GitHub**. It copies `data/spendwise.json` into the admin's account and shows a check table (counts and totals) comparing the file with what is now stored. Re-running it only adds rows that are missing. When you're happy, remove `GITHUB_DATA_TOKEN`; the GitHub OAuth variables (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_ALLOWED_USER`) are no longer used.
+
+## Tests
+- `npm test` — unit tests.
+- `npx playwright test` — UI tests with mocked APIs.
+- `npm run build && npm run test:api` — API tests against a local D1 through `wrangler pages dev` (sign-up, invites, per-user isolation, admin-only access, throttling, password reset).
 
 
 ## Spendwise AI Agent (Milestone 1)
 
-The AI Agent is available from the **Ask AI** navigation item, alongside the on-demand spending report. It uses the server-side Cloudflare Pages Function at `/api/agent`, the existing authenticated Spendwise session, and the existing private GitHub data repository. It requires the same `OPENAI_API_KEY`, `GITHUB_DATA_REPO`, and `GITHUB_DATA_TOKEN` secrets already used by Spendwise.
+The AI Agent is available from the **Ask AI** navigation item, alongside the on-demand spending report. It uses the server-side Cloudflare Pages Function at `/api/agent`, the existing authenticated Spendwise session, and the existing private GitHub data repository. It reads the signed-in user's data from D1 and requires `OPENAI_API_KEY`.
 
 The first milestone is intentionally read-only. The agent uses OpenAI Responses API tool calling with five deterministic server-side tools:
 
@@ -61,6 +64,6 @@ The first milestone is intentionally read-only. The agent uses OpenAI Responses 
 - `get_monthly_trend`: month-by-month personal spending and income.
 - `list_expense_groups`: group payment, reimbursement and net-cost totals.
 
-The browser sends the user's question and a short conversation history. The server authenticates the session, loads private data directly from GitHub, executes only the tools selected by the model, and returns the answer plus the names of tools used. The private data token and OpenAI key never reach the browser. Transaction-level results needed to answer a question are sent to OpenAI; avoid asking questions that expose information you do not want processed by the AI provider.
+The browser sends the user's question and a short conversation history. The server authenticates the session, loads that user's data from D1, executes only the tools selected by the model, and returns the answer plus the names of tools used. The OpenAI key never reaches the browser. Transaction-level results needed to answer a question are sent to OpenAI; avoid asking questions that expose information you do not want processed by the AI provider.
 
 No transaction, category, group, budget or other financial record can be changed by this first version. Mutating tools and approval workflows are planned for a later milestone.

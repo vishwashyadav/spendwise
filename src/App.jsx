@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Papa from 'papaparse';
 import { AgGridReact } from 'ag-grid-react';
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community';
 ModuleRegistry.registerModules([AllCommunityModule]);
-import { Wallet, Plus, Upload, Download, LogIn, LogOut, RefreshCw, Search, Trash2, Tags, ShieldCheck, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, Pencil, ReceiptText, Sparkles, LayoutGrid, Layers, Landmark, Inbox, Send, FileUp, Check, X, MoreHorizontal, ArrowLeft, Table2, ListChecks, List as ListIcon } from 'lucide-react';
+import { Wallet, Plus, Upload, Download, LogIn, LogOut, RefreshCw, Search, Trash2, Tags, ShieldCheck, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, Pencil, ReceiptText, Sparkles, LayoutGrid, Layers, Landmark, Inbox, Send, FileUp, Check, X, MoreHorizontal, ArrowLeft, Table2, ListChecks, KeyRound, CircleUser, List as ListIcon } from 'lucide-react';
 import { CategoryIcon, CategoryPill, categoryMeta } from './ui/categoryMeta.jsx';
+import AuthScreen from './ui/AuthScreen.jsx';
+import AccountPage from './ui/AccountPage.jsx';
 
 const CATEGORIES = ['Food & Dining','Groceries','Transport','Shopping','Bills & Utilities','Entertainment','Health','Travel','Education','Rent','Family & Personal','EMI & Loans','Gifts & Donations','Investments','Cash Withdrawal','Home','Other'];
 const COLORS = ['#7666e8','#19a78b','#f59e0b','#e76f51','#4c91d8','#b56bd6','#d65d87','#84934b','#5e718b','#c18a52','#929292'];
@@ -13,7 +15,40 @@ const monthKey = d => { const x = new Date(d); return Number.isNaN(+x) ? 'Unknow
 const localDate = () => { const d = new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const initial = { transactions: [], rules: {}, schemaVersion: 1 };
 const APP_VERSION = '0.3.0';
-const BUILD_ID = 'csv-import-fix';
+const BUILD_ID = 'multi-user-d1';
+const COLLECTIONS = ['transactions','categoryMappings','expenseGroups','assetAdvances'];
+const metaOf = d => { const { transactions, categoryMappings, expenseGroups, assetAdvances, ...meta } = d || {}; return meta; };
+// Work out what changed between the last saved snapshot and the next one, so a
+// save only sends the changed rows (keeps the server inside its CPU budget).
+function diffData(prev, next) {
+  const upsert = {}, remove = {};
+  let count = 0;
+  for (const key of COLLECTIONS) {
+    const before = new Map((prev[key] || []).map(r => [String(r.id), JSON.stringify(r)]));
+    const seen = new Set(), ups = [];
+    for (const r of next[key] || []) { const id = String(r.id); seen.add(id); if (before.get(id) !== JSON.stringify(r)) ups.push(r); }
+    const dels = [...before.keys()].filter(id => !seen.has(id));
+    if (ups.length) upsert[key] = ups;
+    if (dels.length) remove[key] = dels;
+    count += ups.length + dels.length;
+  }
+  const meta = JSON.stringify(metaOf(prev)) === JSON.stringify(metaOf(next)) ? undefined : metaOf(next);
+  return { upsert, delete: remove, meta, empty: !count && meta === undefined };
+}
+function chunkChanges(diff, size = 1500) {
+  const items = [];
+  for (const [key, list] of Object.entries(diff.upsert)) list.forEach(r => items.push(['upsert', key, r]));
+  for (const [key, list] of Object.entries(diff.delete)) list.forEach(id => items.push(['delete', key, id]));
+  const chunks = [];
+  for (let i = 0; i < Math.max(items.length, 1); i += size) {
+    const body = { upsert: {}, delete: {} };
+    if (i === 0 && diff.meta !== undefined) body.meta = diff.meta;
+    for (const [kind, key, value] of items.slice(i, i + size)) (body[kind][key] ||= []).push(value);
+    chunks.push(body);
+  }
+  return chunks;
+}
+const ensureIds = d => ({ ...d, ...Object.fromEntries(COLLECTIONS.map(k => [k, (Array.isArray(d[k]) ? d[k] : []).map(r => r && (r.id === undefined || r.id === null || r.id === '') ? { ...r, id: crypto.randomUUID() } : r)])) });
 function extractCounterparty(description) {
   const text=String(description||'').trim();
   const match=text.match(/^(?:paid\s+to|received\s+from)\s+(.+?)\s*$/i);
@@ -125,6 +160,9 @@ export default function App() {
     } catch { return initial; }
   });
   const [syncing,setSyncing] = useState(false);
+  const [authChecked,setAuthChecked] = useState(false);
+  const lastSaved = useRef(null);
+  const [setupRequired,setSetupRequired] = useState(false);
   const [error,setError] = useState('');
   const [query,setQuery] = useState('');
   const transactionFilterPreferenceKey='spendwise.transactionFilters.v1';
@@ -222,10 +260,13 @@ export default function App() {
       const res = await fetch('/api/data',{cache:'no-store'});
       const responseReceived=performance.now();
       if (res.status===401) {
+        const body=await res.json().catch(()=>({}));
         setUser(null);
         setData(initial);
         localStorage.removeItem('spendwise-cache');
-        throw new Error('Please sign in with GitHub to access your private expenditure data.');
+        setSetupRequired(!!body.setupRequired);
+        setAuthChecked(true);
+        return;
       }
       if (!res.ok) {
         const problem = await res.json().catch(() => ({}));
@@ -236,7 +277,9 @@ export default function App() {
       const parsedAt=performance.now();
       const freshData={...initial,...json.data,transactions:Array.isArray(json.data?.transactions)?json.data.transactions:[],rules:json.data?.rules||{},categoryMappings:Array.isArray(json.data?.categoryMappings)?json.data.categoryMappings:[]};
       setData(freshData);
+      lastSaved.current=freshData;
       setUser(json.user||null);
+      setAuthChecked(true);
       const cacheText=JSON.stringify(freshData);
       localStorage.setItem('spendwise-cache',cacheText);
       // Lightweight diagnostics: timings and sizes only; never log transaction contents.
@@ -251,20 +294,50 @@ export default function App() {
       };
       try{localStorage.setItem('spendwise-performance',JSON.stringify(metrics));}catch{}
       if(import.meta.env.DEV||new URLSearchParams(location.search).has('debugPerf'))console.info('[Spendwise performance]',metrics);
-    } catch(e) { setError(e.message); }
+    } catch(e) { setError(e.message); setAuthChecked(true); }
     finally { setSyncing(false); }
   }
   useEffect(()=>{ refresh(); },[]);
   async function save(next) {
-    setData(next); localStorage.setItem('spendwise-cache',JSON.stringify(next));
+    next=ensureIds(next);
+    setData(next); try{localStorage.setItem('spendwise-cache',JSON.stringify(next));}catch{}
     setSyncing(true); setError('');
+    const fail=async res=>{ if(res.status===401){setUser(null);setAuthChecked(true);throw new Error('Your session expired. Sign in again.');} const j=await res.json().catch(()=>({})); throw new Error(j.error||'Could not save your changes.'); };
     try {
-      const res=await fetch('/api/data',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});
-      if(res.status===401) throw new Error('Your session expired. Sign in again.');
-      if(!res.ok) { const j=await res.json().catch(()=>({})); const detail=j.details?String(j.details):''; throw new Error([j.error||'Sync failed.',detail&&detail!==j.error?detail:'',j.githubStatus?'GitHub status: '+j.githubStatus:''].filter(Boolean).join(' ')); }
+      if(lastSaved.current){
+        const diff=diffData(lastSaved.current,next);
+        if(!diff.empty){
+          for(const body of chunkChanges(diff)){
+            const res=await fetch('/api/data',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+            if(!res.ok)await fail(res);
+          }
+        }
+      } else {
+        const res=await fetch('/api/data',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});
+        if(!res.ok)await fail(res);
+      }
+      lastSaved.current=next;
       return true;
     } catch(e) { setError(e.message); return false; }
     finally { setSyncing(false); }
+  }
+  // One-time migration: copy the old GitHub data file into this account.
+  // Only rows missing from Spendwise are added, so re-running never undoes later edits
+  // and nothing already in Spendwise is deleted.
+  async function importFromGithub(){
+    const res=await fetch('/api/admin/github-file',{cache:'no-store'});
+    if(!res.ok){const j=await res.json().catch(()=>({}));throw new Error(j.error||'Could not read the GitHub data file.');}
+    const source=ensureIds(await res.json());
+    if(!Array.isArray(source.transactions))throw new Error('The GitHub file has no transactions list.');
+    const base=lastSaved.current||data;
+    const merged={...base,...metaOf(source),categories:[...new Set([...(base.categories||[]),...(source.categories||[])])],subcategories:{...(base.subcategories||{}),...(source.subcategories||{})},rules:{...(base.rules||{}),...(source.rules||{})}};
+    for(const key of COLLECTIONS){const map=new Map((base[key]||[]).map(r=>[String(r.id),r]));(source[key]||[]).forEach(r=>{if(!map.has(String(r.id)))map.set(String(r.id),r);});merged[key]=[...map.values()];}
+    if(!(await save(merged)))throw new Error('Saving failed part-way. Run the copy again — it picks up where it stopped.');
+    const check=await fetch('/api/data',{cache:'no-store'}).then(r=>r.json());
+    await refresh();
+    const sum=(rows,income)=>Math.round((rows||[]).filter(t=>income?t.type==='income':t.type!=='income').reduce((n,t)=>n+(Number(t.amount)||0),0));
+    const summary=d=>({transactions:(d.transactions||[]).length,spent:sum(d.transactions,false),received:sum(d.transactions,true),rules:(d.categoryMappings||[]).length,groups:(d.expenseGroups||[]).length,advances:(d.assetAdvances||[]).length,categories:(d.categories||[]).length});
+    return {github:summary(source),database:summary(check.data||{})};
   }
   function openEditTransaction(transaction){
     setEditTarget(transaction);
@@ -736,7 +809,7 @@ export default function App() {
     finally{setAgentLoading(false);}
   }
   function exportCsv(){const csv=Papa.unparse(data.transactions);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='spendwise-transactions.csv';a.click();URL.revokeObjectURL(a.href);}
-  async function logout(){await fetch('/api/auth/logout',{method:'POST'});setUser(null);setData(initial);}
+  async function logout(){await fetch('/api/auth/logout',{method:'POST'}).catch(()=>{});try{localStorage.removeItem('spendwise-cache');}catch{}setUser(null);setData(initial);setActiveScreen('dashboard');setNavOpen(false);setAuthChecked(true);setSetupRequired(false);}
   const navigate=(screen)=>{setActiveScreen(screen==="insights"?"agent":screen);setNavOpen(false);setOpenTransactionMenuId(null);if(screen!=="transactions")setSelectMode(false);if(screen==="import")setCsvImport(null);if(screen==="groups")setSelectedGroupId(null);if(screen==="advances")setSelectedAdvanceId(null);window.scrollTo?.(0,0);};
   // ── Derived values used only by the redesigned screens ──────────────────
   const otherTransactions=data.transactions.filter(t=>t.category==='Other');
@@ -762,7 +835,8 @@ export default function App() {
   const activeFilterCount=[query.trim(),month!=='all',categoryFilter!=='all',typeFilter!=='all'].filter(Boolean).length+advancedFilterCount;
   const selectedTotal=selectedTransactions.reduce((n,t)=>n+(t.type==='income'?0:Number(t.amount)||0),0);
   const screen=activeScreen==='insights'?'agent':activeScreen;
-  const isMoreScreen=['advances','mapping','agent','import','categories'].includes(screen);
+  const aiEnabled=!!user?.aiEnabled;
+  const isMoreScreen=['advances','mapping','agent','import','categories','account'].includes(screen);
   const importStep=!csvImport?1:csvImport.preview?3:2;
   const navItems=[
     ['dashboard','Overview',LayoutGrid,null],
@@ -771,7 +845,7 @@ export default function App() {
     ['advances','Advances',Landmark,assetAdvances.length||null],
     ['LABEL','Tools'],
     ['mapping','Needs review',Inbox,otherTransactions.length||null],
-    ['agent','Ask AI',Sparkles,null]
+    ...(aiEnabled?[['agent','Ask AI',Sparkles,null]]:[])
   ];
   const utilityItems=[['import','Import CSV',Upload],['categories','Categories & rules',Tags]];
   const navButton=([key,label,Icon,count])=>key==='LABEL'?<span className="sw-nav-label" key={label}>{label}</span>:<button type="button" key={key} aria-current={screen===key?'page':undefined} className={'sw-nav-link'+(screen===key?' is-active':'')} onClick={()=>navigate(key)}><Icon size={17}/>{label}{count?<span className="sw-count">{count}</span>:null}</button>;
@@ -795,6 +869,8 @@ export default function App() {
   }
   const emptyList=(title,text,action)=><div className="sw-empty"><span className="sw-empty-icon"><ReceiptText size={24}/></span><h3>{title}</h3><p>{text}</p>{action}</div>;
 
+  if(authChecked&&!user)return <AuthScreen setupRequired={setupRequired} notice={error} onSignedIn={u=>{setUser(u);setError('');setSetupRequired(false);setActiveScreen('dashboard');refresh();}}/>;
+
   return <div className="sw-app">
     <a className="sw-skip" href="#main-content">Skip to main content</a>
     <aside className="sw-sidebar" aria-label="Primary navigation">
@@ -803,18 +879,18 @@ export default function App() {
       <div className="sw-sidebar-spacer"/>
       {utilityItems.map(([key,label,Icon])=>navButton([key,label,Icon,null]))}
       <div className="sw-account">
-        {user?<><span className="sw-avatar">{String(user.login||'U').slice(0,1).toUpperCase()}</span><span className="sw-account-copy"><b>{user.login}</b><span className={'sw-sync'+(syncing?' is-busy':'')}>{syncing?<RefreshCw size={12} className="spin"/>:<ShieldCheck size={12}/>}{syncing?'Syncing…':'Synced'}</span></span><button type="button" className="sw-icon-btn" onClick={refresh} aria-label="Refresh data"><RefreshCw size={16} className={syncing?'spin':''}/></button><button type="button" className="sw-icon-btn" onClick={logout} aria-label="Sign out"><LogOut size={16}/></button></>:<a className="sw-btn" style={{width:'100%'}} href="/api/auth/login"><LogIn size={16}/>Sign in with GitHub</a>}
+        {user?<><button type="button" className={'sw-account-link'+(screen==='account'?' is-active':'')} onClick={()=>navigate('account')} aria-label="Account"><span className="sw-avatar">{String(user.name||user.email||'U').slice(0,1).toUpperCase()}</span><span className="sw-account-copy"><b>{user.name||user.email}</b><span className={'sw-sync'+(syncing?' is-busy':'')}>{syncing?<RefreshCw size={12} className="spin"/>:<ShieldCheck size={12}/>}{syncing?'Saving…':'Saved'}</span></span></button><button type="button" className="sw-icon-btn" onClick={refresh} aria-label="Refresh data"><RefreshCw size={16} className={syncing?'spin':''}/></button></>:<span className="muted" style={{fontSize:13,padding:'0 6px'}}>Checking your session…</span>}
       </div>
     </aside>
 
     <main id="main-content" className="sw-main">
       <div className="sw-mobile-top">
         <div className="sw-brand"><span className="sw-brand-mark"><Wallet size={17}/></span><b>Spendwise</b></div>
-        {user?<button type="button" className="sw-icon-btn is-bordered" onClick={refresh} aria-label="Refresh data"><RefreshCw size={18} className={syncing?'spin':''}/></button>:<a className="sw-btn sw-btn-sm" href="/api/auth/login"><LogIn size={15}/>Sign in</a>}
+        {user&&<button type="button" className="sw-icon-btn is-bordered" onClick={refresh} aria-label="Refresh data"><RefreshCw size={18} className={syncing?'spin':''}/></button>}
       </div>
       <div className="sw-content">
         {error&&<div className="sw-notice" role="status"><span>{error}</span><button type="button" className="sw-icon-btn" aria-label="Dismiss message" onClick={()=>setError('')}><X size={16}/></button></div>}
-        {!user&&<div className="sw-login"><ShieldCheck size={20}/><div><b>Your data stays private</b><p>Sign in with the authorised GitHub account to load and sync your data.</p></div><a className="sw-btn" href="/api/auth/login"><LogIn size={16}/>Continue with GitHub</a></div>}
+        {user?.mustChangePassword&&screen!=='account'&&<div className="sw-notice" role="status"><KeyRound size={16}/><span>You’re using a temporary password. Pick your own in Account.</span><button type="button" className="sw-btn sw-btn-sm" onClick={()=>navigate('account')}>Change password</button></div>}
 
         {/* ── Overview ───────────────────────────────────────── */}
         {screen==='dashboard'&&<>
@@ -855,11 +931,11 @@ export default function App() {
                 <span className="sw-card-head" style={{margin:0,width:'100%'}}><h2>Groups</h2><span className="muted">{expenseGroups.length} {expenseGroups.length===1?'group':'groups'}</span></span>
                 <span><span className="muted" style={{fontSize:12,fontWeight:500}}>Others owe you</span><strong style={{display:'block',fontSize:24,fontWeight:700}} className="pos">{money(groupSummary.collectible)}</strong></span>
               </button>
-              <section className="sw-card-pad" style={{borderRadius:14,background:'var(--accent-soft)',display:'flex',flexDirection:'column',gap:12}}>
+              {aiEnabled&&<section className="sw-card-pad" style={{borderRadius:14,background:'var(--accent-soft)',display:'flex',flexDirection:'column',gap:12}}>
                 <b style={{display:'flex',alignItems:'center',gap:8,color:'var(--accent-ink)',fontSize:14}}><Sparkles size={17}/>Ask AI</b>
                 <p style={{fontSize:14,lineHeight:1.5,color:'#1E1B4B'}}>Ask about your spending in plain words, like “Where did my money go last month?”</p>
                 <button type="button" className="sw-btn sw-btn-sm" style={{alignSelf:'flex-start'}} onClick={()=>navigate('agent')}>Ask a question</button>
-              </section>
+              </section>}
             </div>
           </div>
         </>}
@@ -1016,7 +1092,8 @@ export default function App() {
         </>}
 
         {/* ── Ask AI ─────────────────────────────────────────── */}
-        {screen==='agent'&&<>
+        {screen==='agent'&&!aiEnabled&&<><PageHeader title="Ask AI"/><section className="sw-card"><div className="sw-empty"><span className="sw-empty-icon"><Sparkles size={24}/></span><h3>Not available yet</h3><p>Ask AI isn’t turned on for your account.</p></div></section></>}
+        {screen==='agent'&&aiEnabled&&<>
           <PageHeader title="Ask AI" subtitle="Ask about your transactions, months and groups. Read-only — it can’t change your data."><button type="button" className="sw-btn-2" onClick={()=>{setAgentMessages([]);setAgentError('');setAgentTools([]);}}><Plus size={16}/>New chat</button></PageHeader>
           <div className="sw-grid-2">
             <section className="sw-card sw-chat is-main" aria-label="Chat">
@@ -1108,14 +1185,15 @@ export default function App() {
           </>;})()}
         </>}
 
-        <footer className="sw-footer">Spendwise · Your data lives in your private GitHub repository</footer>
+        {screen==='account'&&user&&<AccountPage user={user} onUserChange={u=>setUser(u)} onLogout={logout} onImportGithub={importFromGithub} PageHeader={PageHeader}/>}
+
+        <footer className="sw-footer">Spendwise · Your data is private to your account</footer>
       </div>
     </main>
 
     {/* ── Mobile navigation ─────────────────────────────────── */}
     {navOpen&&<><button type="button" className="sw-more-scrim" aria-label="Close menu" onClick={()=>setNavOpen(false)}/><nav className="sw-more-sheet" aria-label="More">
-      {[['advances','Advances',Landmark,assetAdvances.length||null],['mapping','Needs review',Inbox,otherTransactions.length||null],['agent','Ask AI',Sparkles,null],['import','Import CSV',Upload,null],['categories','Categories & rules',Tags,null]].map(navButton)}
-      {user&&<button type="button" className="sw-nav-link" onClick={logout}><LogOut size={17}/>Sign out</button>}
+      {[['advances','Advances',Landmark,assetAdvances.length||null],['mapping','Needs review',Inbox,otherTransactions.length||null],...(aiEnabled?[['agent','Ask AI',Sparkles,null]]:[]),['import','Import CSV',Upload,null],['categories','Categories & rules',Tags,null],['account','Account',CircleUser,null]].map(navButton)}
     </nav></>}
     <nav className="sw-bottom-nav" aria-label="Mobile navigation">
       <button type="button" className={screen==='dashboard'&&!navOpen?'is-active':''} aria-current={screen==='dashboard'?'page':undefined} onClick={()=>navigate('dashboard')}><LayoutGrid size={21}/>Home</button>

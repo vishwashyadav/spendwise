@@ -1,11 +1,13 @@
-import { getSession, json } from './_session.js';
+import { json, configError, requireUser } from './_session.js';
 
 const MODEL = 'gpt-4.1-mini';
 const MAX_BODY = 24000;
 
 export async function onRequestPost({ request, env }) {
-  const user = await getSession(request, env);
-  if (!user) return json({ error: 'Please sign in with GitHub to use AI insights.' }, 401);
+  const problem = configError(env); if (problem) return problem;
+  const user = await requireUser(request, env);
+  if (!user) return json({ error: 'Please sign in to use AI insights.' }, 401);
+  if (!user.ai_enabled) return json({ error: 'Ask AI isn’t available on your account yet.' }, 403);
   if (!env.OPENAI_API_KEY) return json({ error: 'AI insights are not configured yet. Add OPENAI_API_KEY to your Cloudflare Pages environment variables.' }, 503);
 
   let body;
