@@ -17,7 +17,7 @@ Users can select multiple existing transactions and create an Expense Group, or 
 
 ## AI spending insights
 
-The dashboard can generate on-demand spending analysis through a Cloudflare Pages Function at `/api/insights`. It sends only aggregated totals, month buckets and category summaries to the OpenAI API; it does not send transaction descriptions, payee names or raw transaction rows. The endpoint requires an authenticated Spendwise session and the server-side `OPENAI_API_KEY` secret. AI observations are informational and are not financial advice.
+The **Ask AI** page can generate an on-demand spending report through a Cloudflare Pages Function at `/api/insights`. It sends only aggregated totals, month buckets and category summaries to the OpenAI API; it does not send transaction descriptions, payee names or raw transaction rows. The endpoint requires an authenticated Spendwise session and the server-side `OPENAI_API_KEY` secret. AI observations are informational and are not financial advice.
 
 ## Architecture
 - This repository contains the public frontend and Cloudflare Pages Functions.
@@ -51,7 +51,7 @@ Never put OAuth secrets, the data token, or session secret in Vite variables or 
 
 ## Spendwise AI Agent (Milestone 1)
 
-The AI Agent is available from the **AI Agent** navigation item. It uses the server-side Cloudflare Pages Function at `/api/agent`, the existing authenticated Spendwise session, and the existing private GitHub data repository. It requires the same `OPENAI_API_KEY`, `GITHUB_DATA_REPO`, and `GITHUB_DATA_TOKEN` secrets already used by Spendwise.
+The AI Agent is available from the **Ask AI** navigation item, alongside the on-demand spending report. It uses the server-side Cloudflare Pages Function at `/api/agent`, the existing authenticated Spendwise session, and the existing private GitHub data repository. It requires the same `OPENAI_API_KEY`, `GITHUB_DATA_REPO`, and `GITHUB_DATA_TOKEN` secrets already used by Spendwise.
 
 The first milestone is intentionally read-only. The agent uses OpenAI Responses API tool calling with five deterministic server-side tools:
 
