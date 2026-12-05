@@ -720,7 +720,8 @@ export default function App() {
     return Object.entries(totals).map(([name,value])=>({name,value,percent:dashboardSpent?value/dashboardSpent*100:0})).sort((a,b)=>b.value-a.value).slice(0,5);
   },[dashboardExpenses,dashboardSpent]);
   const dashboardAverage=dashboardMonthlyStacks.rows.filter(row=>row.total>0).length?dashboardSpent/dashboardMonthlyStacks.rows.filter(row=>row.total>0).length:0;
-  const dashboardRangeLabel=dashboardMonthlyStacks.rows.filter(row=>row.total>0).length?dashboardMonthlyStacks.rows.filter(row=>row.total>0).map(row=>row.month).join('–'):'No activity';
+  const dashboardActiveMonths=dashboardMonthlyStacks.rows.filter(row=>row.total>0);
+  const dashboardRangeLabel=dashboardActiveMonths.length?`${dashboardActiveMonths[0].month}–${dashboardActiveMonths[dashboardActiveMonths.length-1].month}`:'No activity';
   const dashboardRows=dashboardPeriodFiltered.slice(0,4);
   const dashboardRecentGroups=useMemo(()=>{
     const groups=new Map();
@@ -968,7 +969,7 @@ export default function App() {
       <footer>Spendwise · Private data stored in your GitHub repository · <a href="https://github.com/vishwashyadav/spendwise-data" target="_blank" rel="noreferrer">Data repository</a></footer>
     </main>
     <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-      <button type="button" aria-current={activeScreen==="dashboard"?"page":undefined} className={activeScreen==="dashboard"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("dashboard")}><Activity size={19}/><span>Home</span></button>
+      <button type="button" aria-current={activeScreen==="dashboard"?"page":undefined} className={activeScreen==="dashboard"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("dashboard")}><Activity size={19}/><span>Overview</span></button>
       <button type="button" aria-current={activeScreen==="transactions"?"page":undefined} className={activeScreen==="transactions"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("transactions")}><ReceiptText size={19}/><span>Activity</span></button>
       <button type="button" className="mobile-nav-add" onClick={()=>{setActiveScreen("transactions");setShowForm(true);setNavOpen(false);}} aria-label="Add transaction"><Plus size={22}/></button>
       <button type="button" aria-current={activeScreen==="groups"?"page":undefined} className={activeScreen==="groups"?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>navigate("groups")}><WalletCards size={19}/><span>Groups</span></button>
