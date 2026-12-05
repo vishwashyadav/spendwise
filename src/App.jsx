@@ -719,9 +719,9 @@ export default function App() {
     dashboardExpenses.forEach(t=>{const name=String(t.subcategory||'').trim()||String(t.category||'Other');totals[name]=(totals[name]||0)+(Number(t.amount)||0);});
     return Object.entries(totals).map(([name,value])=>({name,value,percent:dashboardSpent?value/dashboardSpent*100:0})).sort((a,b)=>b.value-a.value).slice(0,5);
   },[dashboardExpenses,dashboardSpent]);
-  const dashboardAverage=dashboardMonthlyStacks.rows.filter(row=>row.total>0).length?dashboardSpent/dashboardMonthlyStacks.rows.filter(row=>row.total>0).length:0;
-  const dashboardActiveMonths=dashboardMonthlyStacks.rows.filter(row=>row.total>0);
-  const dashboardRangeLabel=dashboardActiveMonths.length?`${dashboardActiveMonths[0].month}–${dashboardActiveMonths[dashboardActiveMonths.length-1].month}`:'No activity';
+  const dashboardActiveMonthKeys=useMemo(()=>[...new Set(dashboardExpenses.map(t=>String(t.date||t.transactionDate||'').slice(0,7)).filter(key=>/^\\d{4}-\\d{2}$/.test(key)))].sort(),[dashboardExpenses]);
+  const dashboardAverage=dashboardActiveMonthKeys.length?dashboardSpent/dashboardActiveMonthKeys.length:0;
+  const dashboardRangeLabel=dashboardActiveMonthKeys.length?`${new Date(dashboardActiveMonthKeys[0]+'-01T00:00:00').toLocaleDateString('en-IN',{month:'short'})}–${new Date(dashboardActiveMonthKeys[dashboardActiveMonthKeys.length-1]+'-01T00:00:00').toLocaleDateString('en-IN',{month:'short'})}`:'No activity';
   const dashboardRows=dashboardPeriodFiltered.slice(0,4);
   const dashboardRecentGroups=useMemo(()=>{
     const groups=new Map();
@@ -803,7 +803,7 @@ export default function App() {
       {!user&&<div className="login-banner"><ShieldCheck size={20}/><div><b>Your data stays private</b><p>Sign in with the authorized GitHub account to load and sync your private data repository.</p></div><a href="/api/auth/login">Continue with GitHub →</a></div>}
       <div className="dashboard-mobile-filter-controls">
         <label className="dashboard-period-select"><select aria-label="Dashboard period" value={dashboardPeriod} onChange={event=>{setDashboardPeriod(event.target.value);setDashboardSelectedMonth(null);}}><option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="8">Last 8 months</option><option value="12">Last 12 months</option><option value="all">All time</option></select><ChevronDown size={16}/></label>
-        {categoryFilter!=='all'&&<button type="button" className="dashboard-filter-chip" onClick={()=>setCategoryFilter('all')}>{categoryFilter}<span>×</span></button>}
+        {month!=='all'&&<button type="button" className="dashboard-filter-chip" onClick={()=>setMonth('all')}>{month}<span>×</span></button>}{categoryFilter!=='all'&&<button type="button" className="dashboard-filter-chip" onClick={()=>setCategoryFilter('all')}>{categoryFilter}<span>×</span></button>}
         {typeFilter!=='all'&&<button type="button" className="dashboard-filter-chip" onClick={()=>setTypeFilter('all')}>{typeFilter==='income'?'Credit':'Debit'}<span>×</span></button>}
         <button type="button" className={showMobileFilters?'dashboard-filter-add is-open':'dashboard-filter-add'} onClick={()=>setShowMobileFilters(value=>!value)}>{showMobileFilters?'− Close':'＋ Filter'}</button>
       </div>
