@@ -67,7 +67,7 @@ function MobileTransactionRedesign() {
   const [editTarget, setEditTarget] = useState(null);
   const [editForm, setEditForm] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const touchStart = useRef({ x: 0, y: 0 });
+  const touchStart = useRef({ x: 0, y: -1 });
   const longPressTimer = useRef(null);
   const longPressTriggered = useRef(false);
   const swipeMoved = useRef(false);
@@ -138,13 +138,13 @@ function MobileTransactionRedesign() {
   };
 
   const moveCardTouch = event => {
-    if (selectionMode || !touchStart.current.x) return;
+    if (selectionMode || touchStart.current.y === -1) return;
     const touch = event.touches[0];
     const dx = touch.clientX - touchStart.current.x;
     const dy = touch.clientY - touchStart.current.y;
     if (Math.abs(dx) > 9 || Math.abs(dy) > 9) {
       swipeMoved.current = true;
-      if (Math.abs(dx) > Math.abs(dy) * 1.15) clearTimeout(longPressTimer.current);
+      clearTimeout(longPressTimer.current);
     }
   };
 
@@ -155,7 +155,7 @@ function MobileTransactionRedesign() {
     const dx = touch.clientX - touchStart.current.x;
     const dy = touch.clientY - touchStart.current.y;
     if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.15) setSwipedId(dx < 0 ? id : null);
-    touchStart.current = { x: 0, y: 0 };
+    touchStart.current = { x: 0, y: -1 };
   };
 
   const openTransactionEditor = transaction => {
