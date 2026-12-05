@@ -58,7 +58,6 @@
   .mobile-reference-row { position: relative; z-index: 1; display: flex; width: 100%; min-height: 78px; align-items: center; gap: 11px; margin: 0; padding: 10px 8px; border: 0; border-bottom: 1px solid #edf1f4; background: #fff; transition: transform .22s ease; will-change: transform; }
   .mobile-reference-row:last-child { border-bottom: 0; }
   .mobile-reference-row.swipe-open { transform: translateX(-144px); }
-  .mobile-reference-row.selected { margin: 0; }
   .mobile-reference-row.selected { margin: 0 6px; border: 0; border-radius: 12px; background: #edf4f8; }
   .mobile-category-icon { display: grid; width: 46px; height: 46px; flex: 0 0 46px; place-items: center; border-radius: 13px; background: var(--icon-tile); color: var(--icon-accent); }
   .mobile-row-check { display: grid; width: 46px; height: 46px; flex: 0 0 46px; place-items: center; border: 2px solid #d4dde6; border-radius: 13px; background: #fff; color: #fff; }
