@@ -137,8 +137,10 @@ function MobileTransactionRedesign() {
     longPressTimer.current = setTimeout(() => {
       if (!swipeMoved.current) {
         longPressTriggered.current = true;
-        setSwipedId(current => current === id ? null : id);
+        setSwipedId(null);
         setSwipeDrag(null);
+        setSelectionMode(true);
+        setSelected(current => current.includes(id) ? current : [...current, id]);
       }
     }, 520);
   };
