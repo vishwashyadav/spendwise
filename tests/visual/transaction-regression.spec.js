@@ -29,10 +29,21 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/me', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({ user: { login: 'demo-user', name: 'Demo User' } })
+    body: JSON.stringify({ user: { id: 'u1', email: 'demo@example.com', login: 'Demo User', name: 'Demo User', aiEnabled: true, isAdmin: false } })
   }));
 
   await page.route('**/api/data', async route => {
+    if (route.request().method() === 'PATCH') {
+      const changes = await route.request().postDataJSON();
+      if (changes.meta) currentData = { ...currentData, ...changes.meta };
+      for (const [key, rows] of Object.entries(changes.upsert || {})) {
+        const map = new Map((currentData[key] || []).map(r => [String(r.id), r]));
+        rows.forEach(r => map.set(String(r.id), r));
+        currentData[key] = [...map.values()];
+      }
+      for (const [key, ids] of Object.entries(changes.delete || {})) currentData[key] = (currentData[key] || []).filter(r => !ids.includes(String(r.id)));
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+    }
     if (route.request().method() === 'PUT') {
       currentData = await route.request().postDataJSON();
       return route.fulfill({
@@ -46,7 +57,7 @@ test.beforeEach(async ({ page }) => {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        user: { login: 'demo-user', name: 'Demo User' },
+        user: { id: 'u1', email: 'demo@example.com', login: 'Demo User', name: 'Demo User', aiEnabled: true, isAdmin: false },
         data: currentData
       })
     });

@@ -438,3 +438,15 @@ button.sw-stat small { color: var(--accent-hover); display: flex; align-items: c
   .sw-menu { top: auto; bottom: 38px; }
   .sw-list-foot > span { width: 100%; text-align: center; }
 }
+
+/* Account link in the sidebar */
+.sw-account-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; padding: 6px; margin: -6px; border-radius: 10px; text-align: left; }
+.sw-account-link:hover, .sw-account-link.is-active { background: var(--accent-soft); }
+
+/* Sign-in screen */
+.sw-auth { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--page); }
+.sw-auth-card { width: min(420px, 100%); padding: 28px; display: flex; flex-direction: column; gap: 18px; }
+.sw-auth-card h1 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.sw-auth-card p.muted { font-size: 14px; margin-top: 6px; line-height: 1.5; }
+.sw-auth-form { display: flex; flex-direction: column; gap: 14px; }
+.sw-auth-form .sw-field span { display: flex; gap: 6px; align-items: baseline; }

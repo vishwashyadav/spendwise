@@ -1,28 +1,9 @@
-import { getSession, json } from './_session.js';
+import { json, configError, requireUser } from './_session.js';
+import { loadUserData } from './_store.js';
 
 const MODEL = 'gpt-4.1-mini';
 const MAX_BODY = 12000;
 const MAX_TOOL_ROUNDS = 5;
-const API = 'https://api.github.com';
-
-const headers = env => ({
-  Authorization: 'Bearer ' + env.GITHUB_DATA_TOKEN,
-  Accept: 'application/vnd.github+json',
-  'X-GitHub-Api-Version': '2022-11-28',
-  'User-Agent': 'Spendwise-Agent'
-});
-
-async function loadData(env) {
-  const repository = env.GITHUB_DATA_REPO || 'vishwashyadav/spendwise-data';
-  const response = await fetch(API + '/repos/' + repository + '/contents/data/spendwise.json', { headers: headers(env) });
-  if (!response.ok) throw new Error('Could not load your private Spendwise data.');
-  const file = await response.json();
-  const bytes = Uint8Array.from(atob(String(file.content || '').replace(/\n/g, '')), c => c.charCodeAt(0));
-  const data = JSON.parse(new TextDecoder().decode(bytes));
-  if (!Array.isArray(data.transactions)) throw new Error('Your Spendwise data format is invalid.');
-  return data;
-}
-
 const amount = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 const monthOf = date => typeof date === 'string' ? date.slice(0, 7) : '';
 const isIncome = transaction => transaction.type === 'income';
@@ -136,9 +117,11 @@ function outputText(response) {
 }
 
 export async function onRequestPost({ request, env }) {
-  const user = await getSession(request, env);
+  const problem = configError(env); if (problem) return problem;
+  const user = await requireUser(request, env);
   if (!user) return json({ error: 'Please sign in to use the Spendwise agent.' }, 401);
-  if (!env.OPENAI_API_KEY || !env.GITHUB_DATA_TOKEN || !env.SESSION_SECRET) return json({ error: 'The AI agent is not configured. Check the server-side OpenAI and private-data secrets.' }, 503);
+  if (!user.ai_enabled) return json({ error: 'Ask AI isn’t available on your account yet.' }, 403);
+  if (!env.OPENAI_API_KEY) return json({ error: 'The AI agent is not configured. Add OPENAI_API_KEY to the Pages secrets.' }, 503);
 
   let body;
   try {
@@ -154,7 +137,7 @@ export async function onRequestPost({ request, env }) {
   const history = Array.isArray(body?.history) ? body.history.slice(-8).filter(m => ['user', 'assistant'].includes(m?.role) && typeof m?.content === 'string').map(m => ({ role: m.role, content: m.content.slice(0, 2000) })) : [];
 
   try {
-    const data = await loadData(env);
+    const data = await loadUserData(env.DB, user.id);
     const input = [...history, { role: 'user', content: question }];
     const toolsUsed = [];
     const instructions = [
