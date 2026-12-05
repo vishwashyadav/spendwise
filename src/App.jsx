@@ -727,12 +727,13 @@ export default function App() {
   const dashboardActiveMonthKeys=useMemo(()=>[...new Set(dashboardExpenses.map(t=>String(t.date||t.transactionDate||'').slice(0,7)).filter(key=>/^\d{4}-\d{2}$/.test(key)))].sort(),[dashboardExpenses]);
   const dashboardAverage=dashboardActiveMonthKeys.length?dashboardSpent/dashboardActiveMonthKeys.length:0;
   const dashboardRangeLabel=dashboardActiveMonthKeys.length?`${new Date(dashboardActiveMonthKeys[0]+'-01T00:00:00').toLocaleDateString('en-IN',{month:'short'})}–${new Date(dashboardActiveMonthKeys[dashboardActiveMonthKeys.length-1]+'-01T00:00:00').toLocaleDateString('en-IN',{month:'short'})}`:'No activity';
-  const dashboardRows=dashboardPeriodFiltered.slice(0,4);
+  const dashboardRows=filtered.slice(0,10);
+  const dashboardMobileRows=dashboardPeriodFiltered.slice(0,4);
   const dashboardRecentGroups=useMemo(()=>{
     const groups=new Map();
-    dashboardRows.forEach(t=>{const date=t.date||t.transactionDate||'';const label=date?new Date(date+'T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'}):'Date unavailable';if(!groups.has(label))groups.set(label,[]);groups.get(label).push(t);});
+    dashboardMobileRows.forEach(t=>{const date=t.date||t.transactionDate||'';const label=date?new Date(date+'T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'}):'Date unavailable';if(!groups.has(label))groups.set(label,[]);groups.get(label).push(t);});
     return [...groups.entries()].map(([label,rows])=>({label,rows,total:rows.filter(t=>t.type!=='income').reduce((sum,t)=>sum+(Number(t.amount)||0),0)}));
-  },[dashboardRows]);
+  },[dashboardMobileRows]);
   async function generateInsights(question=insightQuestion){
     if(insightLoading)return;
     setInsightLoading(true);setInsightError('');setInsightResult('');
