@@ -719,7 +719,7 @@ export default function App() {
     dashboardExpenses.forEach(t=>{const name=String(t.subcategory||'').trim()||String(t.category||'Other');totals[name]=(totals[name]||0)+(Number(t.amount)||0);});
     return Object.entries(totals).map(([name,value])=>({name,value,percent:dashboardSpent?value/dashboardSpent*100:0})).sort((a,b)=>b.value-a.value).slice(0,5);
   },[dashboardExpenses,dashboardSpent]);
-  const dashboardActiveMonthKeys=useMemo(()=>[...new Set(dashboardExpenses.map(t=>String(t.date||t.transactionDate||'').slice(0,7)).filter(key=>/^\\d{4}-\\d{2}$/.test(key)))].sort(),[dashboardExpenses]);
+  const dashboardActiveMonthKeys=useMemo(()=>[...new Set(dashboardExpenses.map(t=>String(t.date||t.transactionDate||'').slice(0,7)).filter(key=>/^\d{4}-\d{2}$/.test(key)))].sort(),[dashboardExpenses]);
   const dashboardAverage=dashboardActiveMonthKeys.length?dashboardSpent/dashboardActiveMonthKeys.length:0;
   const dashboardRangeLabel=dashboardActiveMonthKeys.length?`${new Date(dashboardActiveMonthKeys[0]+'-01T00:00:00').toLocaleDateString('en-IN',{month:'short'})}–${new Date(dashboardActiveMonthKeys[dashboardActiveMonthKeys.length-1]+'-01T00:00:00').toLocaleDateString('en-IN',{month:'short'})}`:'No activity';
   const dashboardRows=dashboardPeriodFiltered.slice(0,4);
