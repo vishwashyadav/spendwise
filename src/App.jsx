@@ -5,7 +5,7 @@ import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community';
 import 'ag-grid-community/styles/ag-grid.css';
 import 'ag-grid-community/styles/ag-theme-quartz.css';
 ModuleRegistry.registerModules([AllCommunityModule]);
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell, BarChart, Bar } from 'recharts';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell, BarChart, Bar, LabelList } from 'recharts';
 import { Wallet, Plus, Upload, Download, LogIn, LogOut, RefreshCw, Search, Trash2, TrendingUp, IndianRupee, CalendarDays, Tags, ShieldCheck, SlidersHorizontal, ChevronDown, Pencil, ArrowDownRight, ArrowUpRight, Activity, ReceiptText, WalletCards, Sparkles } from 'lucide-react';
 
 const CATEGORIES = ['Food & Dining','Groceries','Transport','Shopping','Bills & Utilities','Entertainment','Health','Travel','Education','Rent','Family & Personal','EMI & Loans','Gifts & Donations','Investments','Cash Withdrawal','Home','Other'];
@@ -224,6 +224,9 @@ export default function App() {
   const [activeScreen,setActiveScreen] = useState('dashboard');
   const [navOpen,setNavOpen] = useState(false);
   const [showMobileFilters,setShowMobileFilters] = useState(false);
+  const [dashboardPeriod,setDashboardPeriod] = useState('8');
+  const [dashboardSelectedMonth,setDashboardSelectedMonth] = useState(null);
+  const [dashboardOpenMenuId,setDashboardOpenMenuId] = useState(null);
   const [showAdvancedTransactionFilters,setShowAdvancedTransactionFilters] = useState(false);
   const [insightQuestion,setInsightQuestion] = useState('');
   const [insightResult,setInsightResult] = useState('');
@@ -674,7 +677,56 @@ export default function App() {
   const categoryChartTitle=categoryFilter!=='all'&&expenses.some(t=>String(t.subcategory||'').trim())?'By subcategory':'By category';
   const categoryChartDescription=categoryChartTitle==='By subcategory'?`Subcategory breakdown for ${categoryFilter}`:'Where your money goes';
   const avg=trend.length?trend.reduce((s,x)=>s+x.amount,0)/trend.length:0;
-  const dashboardRows=filtered.slice(0,10);
+  const dashboardPeriodFiltered=useMemo(()=>{
+    if(dashboardPeriod==='all')return filtered;
+    const months=Math.max(1,Number(dashboardPeriod)||8);
+    const cutoff=new Date();
+    cutoff.setDate(1);
+    cutoff.setMonth(cutoff.getMonth()-(months-1));
+    const cutoffKey=`${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,'0')}`;
+    return filtered.filter(t=>String(t.date||t.transactionDate||'').slice(0,7)>=cutoffKey);
+  },[filtered,dashboardPeriod]);
+  const dashboardExpenses=useMemo(()=>dashboardPeriodFiltered.filter(t=>t.type!=='income'),[dashboardPeriodFiltered]);
+  const dashboardIncome=useMemo(()=>dashboardPeriodFiltered.filter(t=>t.type==='income'),[dashboardPeriodFiltered]);
+  const dashboardSpent=dashboardExpenses.reduce((sum,t)=>sum+(Number(t.amount)||0),0);
+  const dashboardReceived=dashboardIncome.reduce((sum,t)=>sum+(Number(t.amount)||0),0);
+  const dashboardMonthCount=Math.max(1,Number(dashboardPeriod)||8);
+  const dashboardMonthlyStacks=useMemo(()=>{
+    const count=dashboardPeriod==='all'?8:Math.max(1,Number(dashboardPeriod)||8);
+    const monthDates=Array.from({length:count},(_,index)=>{
+      const date=new Date();date.setDate(1);date.setMonth(date.getMonth()-(count-1-index));
+      const key=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;
+      return {key,label:date.toLocaleDateString('en-IN',{month:'short'})};
+    });
+    const categoryTotals={};
+    dashboardExpenses.forEach(t=>{const key=String(t.date||t.transactionDate||'').slice(0,7);if(!monthDates.some(m=>m.key===key))return;const category=t.category||'Other';categoryTotals[category]=(categoryTotals[category]||0)+(Number(t.amount)||0);});
+    const topCategories=Object.entries(categoryTotals).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([name])=>name);
+    const otherTotal=Object.entries(categoryTotals).filter(([name])=>!topCategories.includes(name)).reduce((sum,[,value])=>sum+value,0);
+    const series=[...topCategories.map((name,index)=>({key:name,name,color:['#315f86','#e47a35','#8bc7e8'][index]}))];
+    if(otherTotal>0)series.push({key:'__other',name:'Other',color:'#9aa9b8'});
+    const rows=monthDates.map(month=>({month:month.label,monthKey:month.key,total:0,...Object.fromEntries(series.map(item=>[item.key,0]))}));
+    const rowMap=new Map(rows.map(row=>[row.monthKey,row]));
+    dashboardExpenses.forEach(t=>{
+      const row=rowMap.get(String(t.date||t.transactionDate||'').slice(0,7));if(!row)return;
+      const amount=Number(t.amount)||0;const category=t.category||'Other';
+      const key=topCategories.includes(category)?category:(series.some(item=>item.key==='__other')?'__other':null);
+      if(key){row[key]+=amount;row.total+=amount;}
+    });
+    return {rows,series,highest:rows.reduce((best,row)=>row.total>(best?.total||0)?row:best,null)};
+  },[dashboardExpenses,dashboardPeriod]);
+  const dashboardSubcategoryData=useMemo(()=>{
+    const totals={};
+    dashboardExpenses.forEach(t=>{const name=String(t.subcategory||'').trim()||String(t.category||'Other');totals[name]=(totals[name]||0)+(Number(t.amount)||0);});
+    return Object.entries(totals).map(([name,value])=>({name,value,percent:dashboardSpent?value/dashboardSpent*100:0})).sort((a,b)=>b.value-a.value).slice(0,5);
+  },[dashboardExpenses,dashboardSpent]);
+  const dashboardAverage=dashboardMonthlyStacks.rows.filter(row=>row.total>0).length?dashboardSpent/dashboardMonthlyStacks.rows.filter(row=>row.total>0).length:0;
+  const dashboardRangeLabel=dashboardMonthlyStacks.rows.filter(row=>row.total>0).length?dashboardMonthlyStacks.rows.filter(row=>row.total>0).map(row=>row.month).join('–'):'No activity';
+  const dashboardRows=dashboardPeriodFiltered.slice(0,4);
+  const dashboardRecentGroups=useMemo(()=>{
+    const groups=new Map();
+    dashboardRows.forEach(t=>{const date=t.date||t.transactionDate||'';const label=date?new Date(date+'T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'}):'Date unavailable';if(!groups.has(label))groups.set(label,[]);groups.get(label).push(t);});
+    return [...groups.entries()].map(([label,rows])=>({label,rows,total:rows.filter(t=>t.type!=='income').reduce((sum,t)=>sum+(Number(t.amount)||0),0)}));
+  },[dashboardRows]);
   async function generateInsights(question=insightQuestion){
     if(insightLoading)return;
     setInsightLoading(true);setInsightError('');setInsightResult('');
@@ -745,9 +797,41 @@ export default function App() {
       {error&&<div className="global-notice" role="status">{error}</div>}
       {navOpen&&<div className="mobile-more-menu" aria-label="More navigation options"><button type="button" onClick={()=>navigate("import")}>Import CSV</button><button type="button" onClick={()=>navigate("insights")}>AI Insights</button><button type="button" onClick={()=>navigate("agent")}>AI Assistant</button><button type="button" onClick={()=>navigate("mapping")}>Categorize Other</button><button type="button" onClick={()=>navigate("advances")}>Asset Advances</button><button type="button" onClick={()=>navigate("categories")}>Manage Categories</button></div>}
     <main id="main-content" className={`main ${activeScreen==="import"?"import-mode":activeScreen==="mapping"?"mapping-mode":activeScreen==="transactions"?"transactions-mode":activeScreen==="insights"?"insights-mode":activeScreen==="agent"?"agent-mode":activeScreen==="groups"?"groups-mode":"dashboard-mode"}`}>
-      {activeScreen==='dashboard'&&<><div className="welcome"><div><p className="eyebrow">YOUR MONEY OVERVIEW</p><h1>Spending at a glance</h1><p className="muted">Charts and transactions update together using the filters below.</p></div><button className="secondary-button" onClick={refresh}><RefreshCw size={15}/> Refresh</button></div>
+      {activeScreen==='dashboard'&&<><div className="welcome dashboard-desktop-welcome"><div><p className="eyebrow">YOUR MONEY OVERVIEW</p><h1>Spending at a glance</h1><p className="muted">Charts and transactions update together using the filters below.</p></div><button className="secondary-button" onClick={refresh}><RefreshCw size={15}/> Refresh</button></div>
+      <div className="dashboard-mobile-header"><div><p className="eyebrow">SPENDWISE WORKSPACE</p><h1>Overview</h1></div><button type="button" className="dashboard-mobile-refresh" onClick={refresh} aria-label="Refresh dashboard"><RefreshCw size={22} className={syncing?'spin':''}/></button></div>
       {!user&&<div className="login-banner"><ShieldCheck size={20}/><div><b>Your data stays private</b><p>Sign in with the authorized GitHub account to load and sync your private data repository.</p></div><a href="/api/auth/login">Continue with GitHub →</a></div>}
-      <TransactionFilterPanel months={months} categories={categoryOptions} query={query} setQuery={setQuery} month={month} setMonth={setMonth} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} typeFilter={typeFilter} setTypeFilter={setTypeFilter} dateFrom={dateFrom} setDateFrom={setDateFrom} dateTo={dateTo} setDateTo={setDateTo} minAmount={minAmount} setMinAmount={setMinAmount} maxAmount={maxAmount} setMaxAmount={setMaxAmount} onClear={clearTransactionFilters} resultCount={filtered.length} defaultOpen={false}/>
+      <div className="dashboard-mobile-filter-controls">
+        <label className="dashboard-period-select"><select aria-label="Dashboard period" value={dashboardPeriod} onChange={event=>{setDashboardPeriod(event.target.value);setDashboardSelectedMonth(null);}}><option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="8">Last 8 months</option><option value="12">Last 12 months</option><option value="all">All time</option></select><ChevronDown size={16}/></label>
+        {categoryFilter!=='all'&&<button type="button" className="dashboard-filter-chip" onClick={()=>setCategoryFilter('all')}>{categoryFilter}<span>×</span></button>}
+        {typeFilter!=='all'&&<button type="button" className="dashboard-filter-chip" onClick={()=>setTypeFilter('all')}>{typeFilter==='income'?'Credit':'Debit'}<span>×</span></button>}
+        <button type="button" className={showMobileFilters?'dashboard-filter-add is-open':'dashboard-filter-add'} onClick={()=>setShowMobileFilters(value=>!value)}>{showMobileFilters?'− Close':'＋ Filter'}</button>
+      </div>
+      <div className={showMobileFilters?'dashboard-mobile-filter-panel is-open':'dashboard-mobile-filter-panel'}><TransactionFilterPanel months={months} categories={categoryOptions} query={query} setQuery={setQuery} month={month} setMonth={setMonth} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} typeFilter={typeFilter} setTypeFilter={setTypeFilter} dateFrom={dateFrom} setDateFrom={setDateFrom} dateTo={dateTo} setDateTo={setDateTo} minAmount={minAmount} setMinAmount={setMinAmount} maxAmount={maxAmount} setMaxAmount={setMaxAmount} onClear={clearTransactionFilters} resultCount={filtered.length} defaultOpen={true}/></div>
+      <div className="dashboard-desktop-filter"><TransactionFilterPanel months={months} categories={categoryOptions} query={query} setQuery={setQuery} month={month} setMonth={setMonth} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} typeFilter={typeFilter} setTypeFilter={setTypeFilter} dateFrom={dateFrom} setDateFrom={setDateFrom} dateTo={dateTo} setDateTo={setDateTo} minAmount={minAmount} setMinAmount={setMinAmount} maxAmount={maxAmount} setMaxAmount={setMaxAmount} onClear={clearTransactionFilters} resultCount={filtered.length} defaultOpen={false}/></div>
+      <div className="dashboard-mobile-content">
+        <section className="dashboard-mobile-summary">
+          <span className="dashboard-card-kicker">Spent · {dashboardRangeLabel}</span>
+          <strong>{money(dashboardSpent)}</strong>
+          <p>{dashboardPeriodFiltered.length} transactions · about {money(dashboardAverage)} a month</p>
+          <div className="dashboard-summary-divider"/>
+          <div className="dashboard-summary-bottom"><div><span>Received</span><b className="dashboard-received">{money(dashboardReceived)}</b></div><div><span>Net</span><b className={dashboardReceived-dashboardSpent>=0?'dashboard-net-positive':'dashboard-net-negative'}>{dashboardReceived-dashboardSpent<0?'−':'+'}{money(Math.abs(dashboardReceived-dashboardSpent))}</b></div></div>
+        </section>
+        <section className="dashboard-mobile-card dashboard-monthly-card">
+          <div className="dashboard-mobile-card-heading"><h2>Monthly spending</h2></div>
+          <div className="dashboard-chart-legend">{dashboardMonthlyStacks.series.map(item=><span key={item.key}><i style={{background:item.color}}/>{item.name}</span>)}</div>
+          {dashboardMonthlyStacks.rows.some(row=>row.total>0)?<ResponsiveContainer width="100%" height={285}><BarChart data={dashboardMonthlyStacks.rows} margin={{top:22,right:2,left:-12,bottom:0}} onClick={state=>{const payload=state?.activePayload?.[0]?.payload;if(payload)setDashboardSelectedMonth(payload.monthKey);}}><CartesianGrid vertical={false} stroke="#dfe7ef" strokeDasharray="3 4"/><XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fill:'#26364b',fontSize:12,fontWeight:600}}/><YAxis axisLine={false} tickLine={false} tick={{fill:'#71839a',fontSize:11}} tickFormatter={value=>value>=1000?'₹'+Math.round(value/1000)+'K': '₹'+value}/><Tooltip formatter={(value,name)=>[money(value),name==='__other'?'Other':name]} labelFormatter={label=>label}/>{dashboardMonthlyStacks.series.map((item,index)=><Bar key={item.key} dataKey={item.key} name={item.name} stackId="monthly" fill={item.color} radius={index===dashboardMonthlyStacks.series.length-1?[5,5,0,0]:[0,0,0,0]} isAnimationActive animationDuration={450}>{index===dashboardMonthlyStacks.series.length-1&&<LabelList dataKey="total" position="top" formatter={value=>value>=1000?'₹'+(value/1000).toFixed(1)+'K':'₹'+Math.round(value)} style={{fill:'#243247',fontSize:11,fontWeight:700}}/>}</Bar>)}</BarChart></ResponsiveContainer>:<div className="dashboard-mobile-empty">Add transactions to see monthly spending.</div>}
+          <div className="dashboard-month-insight">{dashboardSelectedMonth?(()=>{const row=dashboardMonthlyStacks.rows.find(item=>item.monthKey===dashboardSelectedMonth);return row?<><b>{row.month}</b> spending: <strong>{money(row.total)}</strong>. {dashboardMonthlyStacks.series.filter(item=>row[item.key]>0).map(item=>item.name+' '+money(row[item.key])).join(' · ')}</>:null;})():dashboardMonthlyStacks.highest?<><b>{dashboardMonthlyStacks.highest.month}</b> was your highest month. Tap a month to see its breakdown.</>:'Your monthly spending insight will appear here.'}</div>
+        </section>
+        <section className="dashboard-mobile-card dashboard-subcategory-card">
+          <div className="dashboard-mobile-card-heading"><h2>By subcategory</h2><span>{dashboardRangeLabel}</span></div>
+          {dashboardSubcategoryData.length?dashboardSubcategoryData.map((item,index)=><div className="dashboard-subcategory-row" key={item.name}><span className={'dashboard-subcategory-icon icon-tone-'+(index%3)}><Tags size={20}/></span><div className="dashboard-subcategory-detail"><div><b>{item.name}</b><span><strong>{money(item.value)}</strong> · {Math.round(item.percent)}%</span></div><div className="dashboard-subcategory-track"><i style={{width:`${Math.max(2,item.percent)}%`,background:['#315f86','#e47a35','#8bc7e8'][index%3]}}/></div></div></div>):<div className="dashboard-mobile-empty">Subcategory spending will appear when transactions have categories.</div>}
+        </section>
+        <section className="dashboard-mobile-card dashboard-recent-card">
+          <div className="dashboard-mobile-card-heading"><h2>Recent transactions</h2><button type="button" onClick={()=>navigate('transactions')}>See all {dashboardPeriodFiltered.length}</button></div>
+          <div className="dashboard-recent-legend"><span><i className="debit"/>Debit</span><span><i className="credit"/>Credit</span><span><i className="refund"/>Refund</span></div>
+          {dashboardRecentGroups.length?dashboardRecentGroups.map(group=><section className="dashboard-recent-month" key={group.label}><header><b>{group.label.toUpperCase()}</b><strong>{money(group.total)}</strong></header>{group.rows.map((transaction,index)=>{const isIncome=transaction.type==='income';const isRefund=String(transaction.type||'').toLowerCase()==='refund'||/refund/i.test(transaction.description||'');const tone=index%3;return <article className="dashboard-recent-row" key={transaction.id}><span className={'dashboard-recent-icon icon-tone-'+tone}><Tags size={19}/></span><div className="dashboard-recent-copy"><b>{transaction.description||transaction.payee||'Transaction'}</b><span>{transaction.subcategory||transaction.category||'Other'}{transaction.groupName?' · '+transaction.groupName:''}</span></div><div className="dashboard-recent-amount"><strong className={isIncome?'credit-text':'debit-text'}>{isIncome?'+':'−'}{money(transaction.amount)}</strong><small>{isRefund?'Refund':isIncome?'Credit':'Debit'}</small></div><div className="dashboard-recent-menu"><button type="button" aria-label={'Actions for '+(transaction.description||'transaction')} aria-expanded={dashboardOpenMenuId===transaction.id} onClick={()=>setDashboardOpenMenuId(id=>id===transaction.id?null:transaction.id)}>⋮</button>{dashboardOpenMenuId===transaction.id&&<><button type="button" className="dashboard-menu-dismiss" aria-label="Close actions" onClick={()=>setDashboardOpenMenuId(null)}/><div className="dashboard-recent-action-menu"><button type="button" onClick={()=>{setDashboardOpenMenuId(null);openEditTransaction(transaction);}}><Pencil size={14}/> Edit</button><button type="button" onClick={()=>{setDashboardOpenMenuId(null);setDeleteTarget(transaction);}}><Trash2 size={14}/> Delete</button></div></>}</div></article>;})}</section>):<div className="dashboard-mobile-empty">No recent transactions match these filters.</div>}
+        </section>
+      </div>
       <CollapsibleSection title="Financial summary" subtitle="Income, expenses and transaction volume" className="dashboard-section"><section className="financial-kpis" aria-label="Financial summary">
         <article className="kpi-card kpi-expense"><div className="kpi-top"><span>Total expenses</span><span className="kpi-icon"><ArrowDownRight size={18}/></span></div><strong>{money(total)}</strong><small><span className="kpi-dot expense-dot"></span>{expenses.length} debit transactions</small></article>
         <article className="kpi-card kpi-income"><div className="kpi-top"><span>Total income</span><span className="kpi-icon"><ArrowUpRight size={18}/></span></div><strong>{money(income)}</strong><small><span className="kpi-dot income-dot"></span>{incomeTransactions.length} credit transactions</small></article>
