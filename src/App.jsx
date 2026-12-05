@@ -712,7 +712,9 @@ export default function App() {
       const key=topCategories.includes(category)?category:(series.some(item=>item.key==='__other')?'__other':null);
       if(key){row[key]+=amount;row.total+=amount;}
     });
-    return {rows,series,highest:rows.reduce((best,row)=>row.total>(best?.total||0)?row:best,null)};
+    const activeIndexes=rows.map((row,index)=>row.total>0?index:-1).filter(index=>index>=0);
+    const visibleRows=activeIndexes.length?rows.slice(activeIndexes[0],activeIndexes[activeIndexes.length-1]+1):rows;
+    return {rows:visibleRows,series,highest:visibleRows.reduce((best,row)=>row.total>(best?.total||0)?row:best,null)};
   },[dashboardExpenses,dashboardPeriod]);
   const dashboardSubcategoryData=useMemo(()=>{
     const totals={};
