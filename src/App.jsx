@@ -699,7 +699,7 @@ export default function App() {
       return {key,label:date.toLocaleDateString('en-IN',{month:'short'})};
     });
     const categoryTotals={};
-    dashboardExpenses.forEach(t=>{const key=String(t.date||t.transactionDate||'').slice(0,7);if(!monthDates.some(m=>m.key===key))return;const category=t.category||'Other';categoryTotals[category]=(categoryTotals[category]||0)+(Number(t.amount)||0);});
+    dashboardExpenses.forEach(t=>{const key=String(t.date||t.transactionDate||'').slice(0,7);if(!monthDates.some(m=>m.key===key))return;const category=String(t.subcategory||t.category||'Other');categoryTotals[category]=(categoryTotals[category]||0)+(Number(t.amount)||0);});
     const topCategories=Object.entries(categoryTotals).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([name])=>name);
     const otherTotal=Object.entries(categoryTotals).filter(([name])=>!topCategories.includes(name)).reduce((sum,[,value])=>sum+value,0);
     const series=[...topCategories.map((name,index)=>({key:name,name,color:['#315f86','#e47a35','#8bc7e8'][index]}))];
@@ -708,7 +708,7 @@ export default function App() {
     const rowMap=new Map(rows.map(row=>[row.monthKey,row]));
     dashboardExpenses.forEach(t=>{
       const row=rowMap.get(String(t.date||t.transactionDate||'').slice(0,7));if(!row)return;
-      const amount=Number(t.amount)||0;const category=t.category||'Other';
+      const amount=Number(t.amount)||0;const category=String(t.subcategory||t.category||'Other');
       const key=topCategories.includes(category)?category:(series.some(item=>item.key==='__other')?'__other':null);
       if(key){row[key]+=amount;row.total+=amount;}
     });
