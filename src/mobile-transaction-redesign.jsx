@@ -64,6 +64,7 @@ function MobileTransactionRedesign() {
   const [groupOpen, setGroupOpen] = useState(false);
   const [groupName, setGroupName] = useState('');
   const [swipedId, setSwipedId] = useState(null);
+  const [swipeDrag, setSwipeDrag] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   const [editForm, setEditForm] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -125,36 +126,56 @@ function MobileTransactionRedesign() {
   const toggleSelected = id => setSelected(items => items.includes(id) ? items.filter(item => item !== id) : [...items, id]);
 
   const startCardTouch = (event, id) => {
-    if (selectionMode) return;
+    if (selectionMode || event.touches.length !== 1) return;
     const touch = event.touches[0];
+    const startOffset = swipedId === id ? -144 : 0;
     touchStart.current = { x: touch.clientX, y: touch.clientY };
     longPressTriggered.current = false;
     swipeMoved.current = false;
+    setSwipeDrag({ id, startX: touch.clientX, startY: touch.clientY, startOffset, offset: startOffset, horizontal: false });
     clearTimeout(longPressTimer.current);
     longPressTimer.current = setTimeout(() => {
-      longPressTriggered.current = true;
-      setSwipedId(current => current === id ? null : id);
+      if (!swipeMoved.current) {
+        longPressTriggered.current = true;
+        setSwipedId(current => current === id ? null : id);
+        setSwipeDrag(null);
+      }
     }, 520);
   };
 
-  const moveCardTouch = event => {
-    if (selectionMode || touchStart.current.y === -1) return;
+  const moveCardTouch = (event, id) => {
+    if (selectionMode || !swipeDrag || swipeDrag.id !== id) return;
     const touch = event.touches[0];
-    const dx = touch.clientX - touchStart.current.x;
-    const dy = touch.clientY - touchStart.current.y;
-    if (Math.abs(dx) > 9 || Math.abs(dy) > 9) {
+    const dx = touch.clientX - swipeDrag.startX;
+    const dy = touch.clientY - swipeDrag.startY;
+    if (!swipeDrag.horizontal && Math.max(Math.abs(dx), Math.abs(dy)) > 7) {
       swipeMoved.current = true;
       clearTimeout(longPressTimer.current);
+      if (Math.abs(dx) <= Math.abs(dy) * 1.15) {
+        setSwipeDrag(null);
+        return;
+      }
+      setSwipeDrag(current => current ? { ...current, horizontal: true } : current);
+    }
+    if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+      const offset = Math.max(-144, Math.min(0, swipeDrag.startOffset + dx));
+      setSwipeDrag(current => current && current.id === id ? { ...current, horizontal: true, offset } : current);
     }
   };
 
   const endCardTouch = (event, id) => {
     clearTimeout(longPressTimer.current);
-    if (selectionMode || !touchStart.current.x) return;
-    const touch = event.changedTouches[0];
-    const dx = touch.clientX - touchStart.current.x;
-    const dy = touch.clientY - touchStart.current.y;
-    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.15) setSwipedId(dx < 0 ? id : null);
+    if (selectionMode) return;
+    const drag = swipeDrag;
+    if (drag && drag.id === id && drag.horizontal) {
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - drag.startX;
+      const finalOffset = Math.max(-144, Math.min(0, drag.startOffset + dx));
+      setSwipedId(finalOffset <= -64 ? id : null);
+      setSwipeDrag(null);
+    } else if (drag && drag.id === id) {
+      setSwipeDrag(null);
+    }
     touchStart.current = { x: 0, y: -1 };
   };
 
@@ -275,14 +296,15 @@ function MobileTransactionRedesign() {
                   const [accent, tile, Icon] = categoryIcon(transaction.category);
                   const isSelected = selected.includes(transaction.id);
                   return (
-                    <div className={`mobile-swipe-shell ${swipedId === transaction.id ? 'is-open' : ''}`} key={transaction.id}>
+                    <div className={`mobile-swipe-shell ${swipedId === transaction.id ? 'is-open' : ''} ${swipeDrag?.id === transaction.id && swipeDrag.horizontal ? 'is-dragging' : ''}`} key={transaction.id}>
                       {!selectionMode && <div className="mobile-swipe-actions" aria-label="Transaction actions">
                         <button type="button" className="mobile-swipe-edit" onClick={() => openTransactionEditor(transaction)}><Pencil size={20}/><span>Edit</span></button>
                         <button type="button" className="mobile-swipe-delete" onClick={() => { setSwipedId(null); setDeleteTarget(transaction); }}><Trash2 size={20}/><span>Delete</span></button>
                       </div>}
                       <article className={`mobile-reference-row ${isSelected ? 'selected' : ''} ${swipedId === transaction.id ? 'swipe-open' : ''}`}
+                        style={swipeDrag?.id === transaction.id && swipeDrag.horizontal ? { transform: `translateX(${swipeDrag.offset}px)` } : undefined}
                         onTouchStart={event => startCardTouch(event, transaction.id)}
-                        onTouchMove={moveCardTouch}
+                        onTouchMove={event => moveCardTouch(event, transaction.id)}
                         onTouchEnd={event => endCardTouch(event, transaction.id)}
                         onTouchCancel={() => clearTimeout(longPressTimer.current)}
                         onClick={() => {
