@@ -48,8 +48,17 @@
   .mobile-day-heading { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 10px 16px 4px; }
   .mobile-day-heading b { color: #718399; font-size: 12px; letter-spacing: .5px; }
   .mobile-day-heading span { color: #718399; font-size: 11px; }
-  .mobile-reference-row { display: flex; min-height: 78px; align-items: center; gap: 11px; margin: 0 8px; padding: 10px 8px; border-bottom: 1px solid #edf1f4; }
+  .mobile-swipe-shell { position: relative; overflow: hidden; margin: 0 8px; border-bottom: 1px solid #edf1f4; background: #fff; touch-action: pan-y; }
+  .mobile-swipe-shell:last-child { border-bottom: 0; }
+  .mobile-swipe-actions { position: absolute; inset: 0 0 0 auto; display: flex; width: 144px; }
+  .mobile-swipe-actions button { display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 0; color: #fff; font-size: 13px; font-weight: 700; }
+  .mobile-swipe-actions button span { line-height: 1; }
+  .mobile-swipe-edit { background: #3b6085; }
+  .mobile-swipe-delete { background: #ad3024; }
+  .mobile-reference-row { position: relative; z-index: 1; display: flex; width: 100%; min-height: 78px; align-items: center; gap: 11px; margin: 0; padding: 10px 8px; border: 0; border-bottom: 1px solid #edf1f4; background: #fff; transition: transform .22s ease; will-change: transform; }
   .mobile-reference-row:last-child { border-bottom: 0; }
+  .mobile-reference-row.swipe-open { transform: translateX(-144px); }
+  .mobile-reference-row.selected { margin: 0; }
   .mobile-reference-row.selected { margin: 0 6px; border: 0; border-radius: 12px; background: #edf4f8; }
   .mobile-category-icon { display: grid; width: 46px; height: 46px; flex: 0 0 46px; place-items: center; border-radius: 13px; background: var(--icon-tile); color: var(--icon-accent); }
   .mobile-row-check { display: grid; width: 46px; height: 46px; flex: 0 0 46px; place-items: center; border: 2px solid #d4dde6; border-radius: 13px; background: #fff; color: #fff; }
@@ -69,6 +78,10 @@
   .mobile-selection-bar .mobile-group-button { display: flex; align-items: center; justify-content: center; gap: 7px; background: #fff; color: #172b3d; }
   .mobile-selection-bar button:disabled { opacity: .45; }
 
+  .mobile-delete-modal p { margin: 0; color: #718399; font-size: 13px; line-height: 1.55; }
+  .mobile-delete-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 8px; }
+  .mobile-delete-actions button { min-height: 46px; border: 0; border-radius: 11px; background: #f1f4f7; color: #34495e; }
+  .mobile-delete-actions button:last-child { background: #ad3024; color: #fff; }
   .mobile-modal-backdrop { position: fixed; z-index: 1100; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 10px; background: rgba(23,43,61,.45); backdrop-filter: blur(3px); }
   .mobile-add-modal { width: 100%; max-height: calc(92dvh - 10px); overflow: auto; display: grid; gap: 12px; padding: 18px 14px calc(18px + env(safe-area-inset-bottom)); border-radius: 18px 18px 12px 12px; background: #fff; }
   .mobile-modal-heading { display: flex; align-items: flex-start; justify-content: space-between; }
