@@ -75,3 +75,19 @@ test('mobile bottom navigation leaves the final page content reachable',async ({
   const geometry=await page.evaluate(()=>{const f=document.querySelector('.sw-footer').getBoundingClientRect();const n=document.querySelector('.sw-bottom-nav').getBoundingClientRect();return {footerBottom:f.bottom,navTop:n.top};});
   expect(geometry.footerBottom,'Footer should be above the fixed bottom navigation').toBeLessThanOrEqual(geometry.navTop);
 });
+
+test('overview filter narrows the summary and can be cleared from its chip',async ({page})=>{
+  await page.setViewportSize({width:1440,height:1000});
+  await page.getByRole('group',{name:'Overview period'}).getByRole('button',{name:'All'}).click();
+  const spent=page.locator('.sw-stat.is-hero strong');
+  const before=await spent.innerText();
+  await page.getByRole('button',{name:/^Filter/}).click();
+  await page.getByRole('dialog').getByLabel('Category').selectOption('Travel');
+  await page.getByRole('button',{name:'Show results'}).click();
+  await expect(page.getByRole('button',{name:/^Filter · 1/})).toBeVisible();
+  await expect(spent).not.toHaveText(before);
+  await expect(page.locator('.sw-bar-list .sw-bar-row')).toHaveCount(1);
+  await page.screenshot({path:'artifacts/screenshots/desktop-dashboard-filtered.png',fullPage:true});
+  await page.getByRole('button',{name:'Remove filter Travel'}).click();
+  await expect(spent).toHaveText(before);
+});

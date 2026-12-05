@@ -188,7 +188,9 @@ export default function App() {
   const [navOpen,setNavOpen] = useState(false);
   const [showMobileFilters,setShowMobileFilters] = useState(false);
   const [dashboardPeriod,setDashboardPeriod] = useState('6');
-  const [dashboardGroupFilter,setDashboardGroupFilter] = useState('Self');
+  const [dashboardGroupFilter,setDashboardGroupFilter] = useState('all');
+  const [dashboardCategory,setDashboardCategory] = useState('all');
+  const [dashboardFilterOpen,setDashboardFilterOpen] = useState(false);
   const [dashboardSelectedMonth,setDashboardSelectedMonth] = useState(null);
   const [dashboardOpenMenuId,setDashboardOpenMenuId] = useState(null);
   const [showAdvancedTransactionFilters,setShowAdvancedTransactionFilters] = useState(false);
@@ -641,17 +643,20 @@ export default function App() {
   const categoryChartTitle=categoryFilter!=='all'&&expenses.some(t=>String(t.subcategory||'').trim())?'By subcategory':'By category';
   const categoryChartDescription=categoryChartTitle==='By subcategory'?`Subcategory breakdown for ${categoryFilter}`:'Where your money goes';
   const avg=trend.length?trend.reduce((s,x)=>s+x.amount,0)/trend.length:0;
-  const dashboardPeriodFiltered=useMemo(()=>{
-    const selectedGroup=dashboardGroupFilter==='all'?null:expenseGroups.find(group=>group.name===dashboardGroupFilter);
+  // Overview has its own filter (category and/or group), independent of the
+  // Transactions page filters. The period switch is applied on top of it.
+  const dashboardBase=useMemo(()=>{
+    const selectedGroup=dashboardGroupFilter==='all'?null:expenseGroups.find(group=>group.id===dashboardGroupFilter);
     const selectedIds=selectedGroup?new Set(selectedGroup.transactionIds||[]):null;
-    const periodRows=dashboardPeriod==='all'?data.transactions:(()=>{
-      const months=Math.max(1,Number(dashboardPeriod)||8);
-      const cutoff=new Date();cutoff.setDate(1);cutoff.setMonth(cutoff.getMonth()-(months-1));
-      const cutoffKey=`${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,'0')}`;
-      return data.transactions.filter(t=>String(t.date||t.transactionDate||'').slice(0,7)>=cutoffKey);
-    })();
-    return selectedIds?periodRows.filter(t=>selectedIds.has(t.id)):periodRows;
-  },[data.transactions,dashboardPeriod,dashboardGroupFilter,expenseGroups]);
+    return data.transactions.filter(t=>(dashboardCategory==='all'||(t.category||'Other')===dashboardCategory)&&(!selectedIds||selectedIds.has(t.id)));
+  },[data.transactions,dashboardCategory,dashboardGroupFilter,expenseGroups]);
+  const dashboardPeriodFiltered=useMemo(()=>{
+    if(dashboardPeriod==='all')return dashboardBase;
+    const months=Math.max(1,Number(dashboardPeriod)||6);
+    const cutoff=new Date();cutoff.setDate(1);cutoff.setMonth(cutoff.getMonth()-(months-1));
+    const cutoffKey=`${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,'0')}`;
+    return dashboardBase.filter(t=>String(t.date||t.transactionDate||'').slice(0,7)>=cutoffKey);
+  },[dashboardBase,dashboardPeriod]);
   const dashboardExpenses=useMemo(()=>dashboardPeriodFiltered.filter(t=>t.type!=='income'),[dashboardPeriodFiltered]);
   const dashboardIncome=useMemo(()=>dashboardPeriodFiltered.filter(t=>t.type==='income'),[dashboardPeriodFiltered]);
   const dashboardSpent=dashboardExpenses.reduce((sum,t)=>sum+(Number(t.amount)||0),0);
@@ -744,13 +749,15 @@ export default function App() {
     const count=dashboardPeriod==='all'||Number(dashboardPeriod)>=12?12:Math.max(6,Number(dashboardPeriod)||6);
     const months=Array.from({length:count},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(count-1-i));return {key:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,label:d.toLocaleDateString('en-IN',{month:'short'}),long:d.toLocaleDateString('en-IN',{month:'long',year:'numeric'}),total:0,byCategory:{}};});
     const index=new Map(months.map(m=>[m.key,m]));
-    data.transactions.forEach(t=>{if(t.type==='income')return;const m=index.get(String(t.date||t.transactionDate||'').slice(0,7));if(!m)return;const amount=Number(t.amount)||0;m.total+=amount;const c=t.category||'Other';m.byCategory[c]=(m.byCategory[c]||0)+amount;});
+    dashboardBase.forEach(t=>{if(t.type==='income')return;const m=index.get(String(t.date||t.transactionDate||'').slice(0,7));if(!m)return;const amount=Number(t.amount)||0;m.total+=amount;const c=t.category||'Other';m.byCategory[c]=(m.byCategory[c]||0)+amount;});
     const max=Math.max(1,...months.map(m=>m.total));
     const highest=months.reduce((best,m)=>m.total>(best?.total||0)?m:best,null);
     return {months,max,highest};
-  },[data.transactions,dashboardPeriod]);
+  },[dashboardBase,dashboardPeriod]);
   const selectedBar=monthlyBars.months.find(m=>m.key===dashboardSelectedMonth)||null;
   const groupSummary=useMemo(()=>expenseGroups.map(g=>groupTotals(g)).reduce((a,t)=>({paid:a.paid+t.paid,received:a.received+t.received,collectible:a.collectible+t.collectible,payable:a.payable+t.payable}),{paid:0,received:0,collectible:0,payable:0}),[expenseGroups,data.transactions]);
+  const dashboardGroupName=dashboardGroupFilter==='all'?'':(expenseGroups.find(g=>g.id===dashboardGroupFilter)?.name||'');
+  const dashboardFilterCount=(dashboardCategory!=='all'?1:0)+(dashboardGroupName?1:0);
   const advancedFilterCount=[dateFrom,dateTo,minAmount,maxAmount].filter(Boolean).length;
   const activeFilterCount=[query.trim(),month!=='all',categoryFilter!=='all',typeFilter!=='all'].filter(Boolean).length+advancedFilterCount;
   const selectedTotal=selectedTransactions.reduce((n,t)=>n+(t.type==='income'?0:Number(t.amount)||0),0);
@@ -811,10 +818,15 @@ export default function App() {
 
         {/* ── Overview ───────────────────────────────────────── */}
         {screen==='dashboard'&&<>
-          <PageHeader title="Overview" subtitle={`${dashboardRangeLabel} · ${dashboardPeriodFiltered.length.toLocaleString('en-IN')} transactions`}>
+          <PageHeader title="Overview" subtitle={`${dashboardRangeLabel} · ${dashboardPeriodFiltered.length.toLocaleString('en-IN')} transactions${dashboardFilterCount?' · filtered':''}`}>
             <div className="sw-seg" role="group" aria-label="Overview period">{[['1','1M'],['3','3M'],['6','6M'],['12','1Y'],['all','All']].map(([v,l])=><button type="button" key={v} className={dashboardPeriod===v?'is-on':''} aria-pressed={dashboardPeriod===v} onClick={()=>{setDashboardPeriod(v);setDashboardSelectedMonth(null);}}>{l}</button>)}</div>
+            <button type="button" className={'sw-chip'+(dashboardFilterCount?' is-on':'')} style={{height:40}} onClick={()=>setDashboardFilterOpen(true)}><SlidersHorizontal size={15}/>Filter{dashboardFilterCount?` · ${dashboardFilterCount}`:''}</button>
             <button type="button" className="sw-btn is-desktop" onClick={openAddTransaction}><Plus size={16}/>Add transaction</button>
           </PageHeader>
+          {dashboardFilterCount>0&&<div className="sw-chips" aria-label="Active filters">
+            {dashboardCategory!=='all'&&<button type="button" className="sw-chip" aria-label={'Remove filter '+dashboardCategory} onClick={()=>{setDashboardCategory('all');setDashboardSelectedMonth(null);}}>{dashboardCategory}<X size={13}/></button>}
+            {dashboardGroupName&&<button type="button" className="sw-chip" aria-label={'Remove filter '+dashboardGroupName} onClick={()=>{setDashboardGroupFilter('all');setDashboardSelectedMonth(null);}}><Layers size={13}/>{dashboardGroupName}<X size={13}/></button>}
+          </div>}
           <section className="sw-stats" aria-label="Summary">
             <Stat hero label="Spent" value={money(dashboardSpent)} note={`≈ ${money(dashboardAverage)} a month`}/>
             <Stat label="Received" value={money(dashboardReceived)} tone="pos" note="Refunds and credits"/>
@@ -829,7 +841,7 @@ export default function App() {
               <p className="sw-chart-note">{selectedBar?<><b>{selectedBar.long}:</b> {money(selectedBar.total)}{Object.entries(selectedBar.byCategory).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([c,v])=>` · ${c} ${money(v)}`).join('')}</>:'Tap a month to see where the money went.'}</p>
             </section>
             <section className="sw-card sw-card-pad is-side">
-              <div className="sw-card-head" style={{marginBottom:0}}><h2>Top categories</h2><button type="button" className="sw-btn-ghost sw-btn-sm" onClick={()=>navigate('categories')}>All</button></div>
+              <div className="sw-card-head" style={{marginBottom:0}}><h2>Top categories</h2><button type="button" className="sw-btn-ghost sw-btn-sm" onClick={()=>navigate('categories')}>See all</button></div>
               {dashboardTopCategories.length?<div className="sw-bar-list">{dashboardTopCategories.map(c=><BarRow key={c.name} category={c.name} value={c.value} percent={c.percent} width={(c.value/dashboardTopCategories[0].value)*100}/>)}</div>:<p className="muted">Category totals appear once you add spending.</p>}
             </section>
           </div>
@@ -1114,6 +1126,11 @@ export default function App() {
     </nav>
 
     {/* ── Dialogs ───────────────────────────────────────────── */}
+    {dashboardFilterOpen&&<Dialog small title="Filter overview" subtitle="Applies to the Overview only" onClose={()=>setDashboardFilterOpen(false)}>
+      <label className="sw-field">Category<select value={dashboardCategory} onChange={e=>{setDashboardCategory(e.target.value);setDashboardSelectedMonth(null);}}><option value="all">All categories</option>{categoryOptions.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
+      {expenseGroups.length>0&&<label className="sw-field">Group<select value={dashboardGroupFilter} onChange={e=>{setDashboardGroupFilter(e.target.value);setDashboardSelectedMonth(null);}}><option value="all">All transactions</option>{expenseGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
+      <div className="sw-dialog-actions"><button type="button" className="sw-btn-2" disabled={!dashboardFilterCount} onClick={()=>{setDashboardCategory('all');setDashboardGroupFilter('all');setDashboardSelectedMonth(null);}}>Clear</button><button type="button" className="sw-btn" onClick={()=>setDashboardFilterOpen(false)}>Show results</button></div>
+    </Dialog>}
     {showForm&&<Dialog title="Add transaction" onClose={()=>setShowForm(false)}>
       <form className="sw-form-grid" onSubmit={addTransaction}>
         <div className="sw-type-toggle is-wide" role="group" aria-label="Transaction type"><button type="button" className={form.type==='expense'?'is-on':''} aria-pressed={form.type==='expense'} onClick={()=>setForm({...form,type:'expense'})}>Spent</button><button type="button" className={form.type==='income'?'is-on':''} aria-pressed={form.type==='income'} onClick={()=>setForm({...form,type:'income'})}>Received</button></div>
