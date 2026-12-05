@@ -1862,8 +1862,10 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
   .dashboard-mobile-filter-panel{display:none;margin:-5px 0 17px}
   .dashboard-mobile-filter-panel.is-open{display:block}
   .dashboard-mobile-filter-panel .shared-transaction-filter{margin:0;border:1px solid #e1e8f0;border-radius:15px;background:#fff;box-shadow:none}
-  .dashboard-mobile-filter-panel .shared-transaction-filter .collapsible-section-heading-row{display:none}
-  .dashboard-mobile-filter-panel .shared-transaction-filter .collapsible-section-content{padding:13px}
+   .dashboard-mobile-filter-panel .shared-transaction-filter .collapsible-section-heading-row{display:flex;min-height:auto;padding:0 13px 9px}
+  .dashboard-mobile-filter-panel .shared-transaction-filter .collapsible-section-heading{display:none}
+  .dashboard-mobile-filter-panel .shared-transaction-filter .collapsible-section-actions{width:100%;justify-content:space-between}
+  .dashboard-mobile-filter-panel .shared-transaction-filter .collapsible-section-content{padding:0 13px 13px}
   .dashboard-mobile-filter-panel .shared-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .dashboard-mobile-filter-panel .shared-filter-search{grid-column:1/-1}
   .dashboard-mobile-filter-panel .shared-filter-field input,.dashboard-mobile-filter-panel .shared-filter-field select{font-size:13px}
