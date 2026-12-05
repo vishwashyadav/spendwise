@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Plus, Search, Download, SlidersHorizontal, Check, Tag, X, Plane, Clapperboard,
   ShoppingBag, ShoppingBasket, UtensilsCrossed, House, Car, HeartPulse, GraduationCap,
-  Gift, Landmark, Briefcase, CircleDollarSign, WalletCards, ReceiptText, ChevronDown
+  Gift, Landmark, Briefcase, CircleDollarSign, WalletCards, ReceiptText, ChevronDown, Pencil, Trash2
 } from 'lucide-react';
 
 const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value) || 0);
@@ -63,6 +63,14 @@ function MobileTransactionRedesign() {
   const [addOpen, setAddOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
   const [groupName, setGroupName] = useState('');
+  const [swipedId, setSwipedId] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const touchStart = useRef({ x: 0, y: 0 });
+  const longPressTimer = useRef(null);
+  const longPressTriggered = useRef(false);
+  const swipeMoved = useRef(false);
   const [form, setForm] = useState({ date: new Date().toISOString().slice(0, 10), description: '', payee: '', category: 'Other', subcategory: '', amount: '', type: 'expense' });
 
   useEffect(() => {
@@ -115,6 +123,75 @@ function MobileTransactionRedesign() {
   }, [filtered]);
 
   const toggleSelected = id => setSelected(items => items.includes(id) ? items.filter(item => item !== id) : [...items, id]);
+
+  const startCardTouch = (event, id) => {
+    if (selectionMode) return;
+    const touch = event.touches[0];
+    touchStart.current = { x: touch.clientX, y: touch.clientY };
+    longPressTriggered.current = false;
+    swipeMoved.current = false;
+    clearTimeout(longPressTimer.current);
+    longPressTimer.current = setTimeout(() => {
+      longPressTriggered.current = true;
+      setSwipedId(current => current === id ? null : id);
+    }, 520);
+  };
+
+  const moveCardTouch = event => {
+    if (selectionMode || !touchStart.current.x) return;
+    const touch = event.touches[0];
+    const dx = touch.clientX - touchStart.current.x;
+    const dy = touch.clientY - touchStart.current.y;
+    if (Math.abs(dx) > 9 || Math.abs(dy) > 9) {
+      swipeMoved.current = true;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) clearTimeout(longPressTimer.current);
+    }
+  };
+
+  const endCardTouch = (event, id) => {
+    clearTimeout(longPressTimer.current);
+    if (selectionMode || !touchStart.current.x) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - touchStart.current.x;
+    const dy = touch.clientY - touchStart.current.y;
+    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.15) setSwipedId(dx < 0 ? id : null);
+    touchStart.current = { x: 0, y: 0 };
+  };
+
+  const openTransactionEditor = transaction => {
+    setSwipedId(null);
+    setEditTarget(transaction);
+    setEditForm({
+      date: transaction.date || transaction.transactionDate || new Date().toISOString().slice(0, 10),
+      description: transaction.description || '',
+      payee: transaction.payee || '',
+      category: transaction.category || 'Other',
+      subcategory: transaction.subcategory || '',
+      amount: String(transaction.amount ?? ''),
+      type: transaction.type || 'expense'
+    });
+  };
+
+  const saveTransactionEdit = async event => {
+    event.preventDefault();
+    const amount = Number(editForm.amount);
+    if (!editForm.description.trim() || !Number.isFinite(amount) || amount <= 0) return;
+    const updated = { ...editTarget, date: editForm.date, transactionDate: editForm.date, description: editForm.description.trim(), payee: editForm.payee.trim() || editForm.description.trim(), category: editForm.category, subcategory: editForm.subcategory, amount, type: editForm.type };
+    const next = { ...data, transactions: transactions.map(item => item.id === editTarget.id ? updated : item) };
+    await saveData(next);
+    setData(next);
+    setEditTarget(null);
+    setEditForm(null);
+  };
+
+  const confirmDeleteTransaction = async () => {
+    const next = { ...data, transactions: transactions.filter(item => item.id !== deleteTarget.id) };
+    await saveData(next);
+    setData(next);
+    setSelected(items => items.filter(id => id !== deleteTarget.id));
+    setDeleteTarget(null);
+    setSwipedId(null);
+  };
 
   const addTransaction = async event => {
     event.preventDefault();
@@ -198,11 +275,26 @@ function MobileTransactionRedesign() {
                   const [accent, tile, Icon] = categoryIcon(transaction.category);
                   const isSelected = selected.includes(transaction.id);
                   return (
-                    <article className={`mobile-reference-row ${isSelected ? 'selected' : ''}`} key={transaction.id} onClick={() => selectionMode && toggleSelected(transaction.id)}>
-                      {selectionMode ? <button type="button" aria-label={`${isSelected ? 'Deselect' : 'Select'} ${transaction.description || 'transaction'}`} className={`mobile-row-check ${isSelected ? 'checked' : ''}`} onClick={event => { event.stopPropagation(); toggleSelected(transaction.id); }}>{isSelected && <Check size={18}/>}</button> : <span className="mobile-category-icon" style={{ '--icon-accent': accent, '--icon-tile': tile }}><Icon size={22}/></span>}
-                      <div className="mobile-reference-copy"><b>{transaction.description || transaction.payee || 'Transaction'}</b><span><em style={{ color: accent }}>{transaction.category || 'Other'}</em><i/> {transaction.subcategory || transaction.payee || 'Transaction'}</span></div>
-                      <strong className={transaction.type === 'income' ? 'income' : ''}>{transaction.type === 'income' ? '+' : '−'}{money(transaction.amount)}</strong>
-                    </article>
+                    <div className={`mobile-swipe-shell ${swipedId === transaction.id ? 'is-open' : ''}`} key={transaction.id}>
+                      {!selectionMode && <div className="mobile-swipe-actions" aria-label="Transaction actions">
+                        <button type="button" className="mobile-swipe-edit" onClick={() => openTransactionEditor(transaction)}><Pencil size={20}/><span>Edit</span></button>
+                        <button type="button" className="mobile-swipe-delete" onClick={() => { setSwipedId(null); setDeleteTarget(transaction); }}><Trash2 size={20}/><span>Delete</span></button>
+                      </div>}
+                      <article className={`mobile-reference-row ${isSelected ? 'selected' : ''} ${swipedId === transaction.id ? 'swipe-open' : ''}`}
+                        onTouchStart={event => startCardTouch(event, transaction.id)}
+                        onTouchMove={moveCardTouch}
+                        onTouchEnd={event => endCardTouch(event, transaction.id)}
+                        onTouchCancel={() => clearTimeout(longPressTimer.current)}
+                        onClick={() => {
+                          if (longPressTriggered.current || swipeMoved.current) { longPressTriggered.current = false; swipeMoved.current = false; return; }
+                          if (selectionMode) toggleSelected(transaction.id);
+                          else if (swipedId === transaction.id) setSwipedId(null);
+                        }}>
+                        {selectionMode ? <button type="button" aria-label={`${isSelected ? 'Deselect' : 'Select'} ${transaction.description || 'transaction'}`} className={`mobile-row-check ${isSelected ? 'checked' : ''}`} onClick={event => { event.stopPropagation(); toggleSelected(transaction.id); }}>{isSelected && <Check size={18}/>}</button> : <span className="mobile-category-icon" style={{ '--icon-accent': accent, '--icon-tile': tile }}><Icon size={22}/></span>}
+                        <div className="mobile-reference-copy"><b>{transaction.description || transaction.payee || 'Transaction'}</b><span><em style={{ color: accent }}>{transaction.category || 'Other'}</em><i/> {transaction.subcategory || transaction.payee || 'Transaction'}</span></div>
+                        <strong className={transaction.type === 'income' ? 'income' : ''}>{transaction.type === 'income' ? '+' : '−'}{money(transaction.amount)}</strong>
+                      </article>
+                    </div>
                   );
                 })}
               </div>
@@ -216,6 +308,31 @@ function MobileTransactionRedesign() {
 
       {addOpen && <div className="mobile-modal-backdrop" role="presentation" onMouseDown={event => event.target === event.currentTarget && setAddOpen(false)}><form className="mobile-add-modal" onSubmit={addTransaction}><div className="mobile-modal-heading"><div><span>NEW TRANSACTION</span><h2>Add transaction</h2></div><button type="button" aria-label="Close" onClick={() => setAddOpen(false)}><X size={19}/></button></div><label>Date<input type="date" required value={form.date} onChange={event => setForm(value => ({ ...value, date: event.target.value }))}/></label><label>Description<input required value={form.description} onChange={event => setForm(value => ({ ...value, description: event.target.value }))} placeholder="Dinner, rent, salary…"/></label><label>Payee<input value={form.payee} onChange={event => setForm(value => ({ ...value, payee: event.target.value }))} placeholder="Merchant or person"/></label><div className="mobile-modal-grid"><label>Category<select value={form.category} onChange={event => setForm(value => ({ ...value, category: event.target.value, subcategory: '' }))}>{categories.map(option => <option key={option}>{option}</option>)}</select></label><label>Subcategory<select value={form.subcategory} onChange={event => setForm(value => ({ ...value, subcategory: event.target.value }))}><option value="">None</option>{subcategories.map(option => <option key={option}>{option}</option>)}</select></label></div><div className="mobile-modal-grid"><label>Amount (₹)<input type="number" min="0.01" step="0.01" required value={form.amount} onChange={event => setForm(value => ({ ...value, amount: event.target.value }))}/></label><label>Type<select value={form.type} onChange={event => setForm(value => ({ ...value, type: event.target.value }))}><option value="expense">Spent</option><option value="income">Received</option></select></label></div><button className="mobile-modal-save" type="submit">Save transaction</button></form></div>}
 
+
+      {editTarget && editForm && <div className="mobile-modal-backdrop" role="presentation" onMouseDown={event => event.target === event.currentTarget && (setEditTarget(null), setEditForm(null))}>
+        <form className="mobile-add-modal" onSubmit={saveTransactionEdit}>
+          <div className="mobile-modal-heading"><div><span>UPDATE TRANSACTION</span><h2>Edit transaction</h2></div><button type="button" aria-label="Close" onClick={() => { setEditTarget(null); setEditForm(null); }}><X size={19}/></button></div>
+          <label>Date<input type="date" required value={editForm.date} onChange={event => setEditForm(value => ({ ...value, date: event.target.value }))}/></label>
+          <label>Description<input required value={editForm.description} onChange={event => setEditForm(value => ({ ...value, description: event.target.value }))}/></label>
+          <label>Payee<input value={editForm.payee} onChange={event => setEditForm(value => ({ ...value, payee: event.target.value }))}/></label>
+          <div className="mobile-modal-grid">
+            <label>Category<select value={editForm.category} onChange={event => setEditForm(value => ({ ...value, category: event.target.value, subcategory: '' }))}>{categories.map(option => <option key={option}>{option}</option>)}</select></label>
+            <label>Subcategory<select value={editForm.subcategory} onChange={event => setEditForm(value => ({ ...value, subcategory: event.target.value }))}><option value="">None</option>{(data.subcategories?.[editForm.category] || []).map(option => <option key={option}>{option}</option>)}</select></label>
+          </div>
+          <div className="mobile-modal-grid">
+            <label>Amount (₹)<input type="number" min="0.01" step="0.01" required value={editForm.amount} onChange={event => setEditForm(value => ({ ...value, amount: event.target.value }))}/></label>
+            <label>Type<select value={editForm.type} onChange={event => setEditForm(value => ({ ...value, type: event.target.value }))}><option value="expense">Spent</option><option value="income">Received</option></select></label>
+          </div>
+          <button className="mobile-modal-save" type="submit">Save changes</button>
+        </form>
+      </div>}
+      {deleteTarget && <div className="mobile-modal-backdrop" role="presentation" onMouseDown={event => event.target === event.currentTarget && setDeleteTarget(null)}>
+        <div className="mobile-add-modal mobile-delete-modal" role="alertdialog" aria-modal="true" aria-labelledby="mobile-delete-title">
+          <div className="mobile-modal-heading"><div><span>DELETE TRANSACTION</span><h2 id="mobile-delete-title">Are you sure?</h2></div><button type="button" aria-label="Close" onClick={() => setDeleteTarget(null)}><X size={19}/></button></div>
+          <p>This will permanently remove <b>{deleteTarget.description || 'this transaction'}</b> ({money(deleteTarget.amount)}) from your Spendwise data.</p>
+          <div className="mobile-delete-actions"><button type="button" onClick={() => setDeleteTarget(null)}>Cancel</button><button type="button" onClick={confirmDeleteTransaction}>Delete transaction</button></div>
+        </div>
+      </div>}
       {groupOpen && <div className="mobile-modal-backdrop" role="presentation" onMouseDown={event => event.target === event.currentTarget && setGroupOpen(false)}><form className="mobile-add-modal" onSubmit={createGroup}><div className="mobile-modal-heading"><div><span>EXPENSE GROUP</span><h2>Group transactions</h2></div><button type="button" aria-label="Close" onClick={() => setGroupOpen(false)}><X size={19}/></button></div><p>{selected.length} selected transactions</p><label>Group name<input required value={groupName} onChange={event => setGroupName(event.target.value)} placeholder="Dinner, trip, bills…"/></label><button className="mobile-modal-save" type="submit">Save group</button></form></div>}
     </div>
   );
