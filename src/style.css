@@ -1866,6 +1866,8 @@ body{font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Seg
   .dashboard-mobile-filter-panel .shared-transaction-filter .collapsible-section-heading{display:none}
   .dashboard-mobile-filter-panel .shared-transaction-filter .collapsible-section-actions{width:100%;justify-content:space-between}
   .dashboard-mobile-filter-panel .shared-transaction-filter .collapsible-section-content{padding:0 13px 13px}
+  .dashboard-group-filter-field{display:flex;flex-direction:column;gap:6px;padding:0 13px 11px;color:#64758b;font-size:11px;font-weight:700}
+  .dashboard-group-filter-field select{width:100%;height:40px;min-height:40px;padding:0 11px;border:1px solid #e0e7ef;border-radius:10px;background:#fff;color:#26364b;font-size:13px}
   .dashboard-mobile-filter-panel .shared-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .dashboard-mobile-filter-panel .shared-filter-search{grid-column:1/-1}
   .dashboard-mobile-filter-panel .shared-filter-field input,.dashboard-mobile-filter-panel .shared-filter-field select{font-size:13px}
