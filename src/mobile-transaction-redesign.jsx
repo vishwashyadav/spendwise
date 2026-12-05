@@ -306,7 +306,7 @@ function MobileTransactionRedesign() {
                         onTouchStart={event => startCardTouch(event, transaction.id)}
                         onTouchMove={event => moveCardTouch(event, transaction.id)}
                         onTouchEnd={event => endCardTouch(event, transaction.id)}
-                        onTouchCancel={() => clearTimeout(longPressTimer.current)}
+                        onTouchCancel={() => { clearTimeout(longPressTimer.current); setSwipeDrag(null); }}
                         onClick={() => {
                           if (longPressTriggered.current || swipeMoved.current) { longPressTriggered.current = false; swipeMoved.current = false; return; }
                           if (selectionMode) toggleSelected(transaction.id);
