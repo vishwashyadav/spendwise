@@ -225,6 +225,7 @@ export default function App() {
   const [navOpen,setNavOpen] = useState(false);
   const [showMobileFilters,setShowMobileFilters] = useState(false);
   const [dashboardPeriod,setDashboardPeriod] = useState('8');
+  const [dashboardGroupFilter,setDashboardGroupFilter] = useState('Self');
   const [dashboardSelectedMonth,setDashboardSelectedMonth] = useState(null);
   const [dashboardOpenMenuId,setDashboardOpenMenuId] = useState(null);
   const [showAdvancedTransactionFilters,setShowAdvancedTransactionFilters] = useState(false);
@@ -678,14 +679,16 @@ export default function App() {
   const categoryChartDescription=categoryChartTitle==='By subcategory'?`Subcategory breakdown for ${categoryFilter}`:'Where your money goes';
   const avg=trend.length?trend.reduce((s,x)=>s+x.amount,0)/trend.length:0;
   const dashboardPeriodFiltered=useMemo(()=>{
-    if(dashboardPeriod==='all')return filtered;
-    const months=Math.max(1,Number(dashboardPeriod)||8);
-    const cutoff=new Date();
-    cutoff.setDate(1);
-    cutoff.setMonth(cutoff.getMonth()-(months-1));
-    const cutoffKey=`${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,'0')}`;
-    return filtered.filter(t=>String(t.date||t.transactionDate||'').slice(0,7)>=cutoffKey);
-  },[filtered,dashboardPeriod]);
+    const selectedGroup=dashboardGroupFilter==='all'?null:expenseGroups.find(group=>group.name===dashboardGroupFilter);
+    const selectedIds=selectedGroup?new Set(selectedGroup.transactionIds||[]):null;
+    const periodRows=dashboardPeriod==='all'?filtered:(()=>{
+      const months=Math.max(1,Number(dashboardPeriod)||8);
+      const cutoff=new Date();cutoff.setDate(1);cutoff.setMonth(cutoff.getMonth()-(months-1));
+      const cutoffKey=`${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,'0')}`;
+      return filtered.filter(t=>String(t.date||t.transactionDate||'').slice(0,7)>=cutoffKey);
+    })();
+    return selectedIds?periodRows.filter(t=>selectedIds.has(t.id)):periodRows;
+  },[filtered,dashboardPeriod,dashboardGroupFilter,expenseGroups]);
   const dashboardExpenses=useMemo(()=>dashboardPeriodFiltered.filter(t=>t.type!=='income'),[dashboardPeriodFiltered]);
   const dashboardIncome=useMemo(()=>dashboardPeriodFiltered.filter(t=>t.type==='income'),[dashboardPeriodFiltered]);
   const dashboardSpent=dashboardExpenses.reduce((sum,t)=>sum+(Number(t.amount)||0),0);
@@ -805,11 +808,11 @@ export default function App() {
       {!user&&<div className="login-banner"><ShieldCheck size={20}/><div><b>Your data stays private</b><p>Sign in with the authorized GitHub account to load and sync your private data repository.</p></div><a href="/api/auth/login">Continue with GitHub →</a></div>}
       <div className="dashboard-mobile-filter-controls">
         <label className="dashboard-period-select"><select aria-label="Dashboard period" value={dashboardPeriod} onChange={event=>{setDashboardPeriod(event.target.value);setDashboardSelectedMonth(null);}}><option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="8">Last 8 months</option><option value="12">Last 12 months</option><option value="all">All time</option></select><ChevronDown size={16}/></label>
-        {month!=='all'&&<button type="button" className="dashboard-filter-chip" onClick={()=>setMonth('all')}>{month}<span>×</span></button>}{categoryFilter!=='all'&&<button type="button" className="dashboard-filter-chip" onClick={()=>setCategoryFilter('all')}>{categoryFilter}<span>×</span></button>}
+        {expenseGroups.some(group=>group.name===dashboardGroupFilter)&&dashboardGroupFilter!=='all'&&<button type="button" className="dashboard-filter-chip" onClick={()=>setDashboardGroupFilter('all')}>{dashboardGroupFilter}<span>×</span></button>}{month!=='all'&&<button type="button" className="dashboard-filter-chip" onClick={()=>setMonth('all')}>{month}<span>×</span></button>}{categoryFilter!=='all'&&<button type="button" className="dashboard-filter-chip" onClick={()=>setCategoryFilter('all')}>{categoryFilter}<span>×</span></button>}
         {typeFilter!=='all'&&<button type="button" className="dashboard-filter-chip" onClick={()=>setTypeFilter('all')}>{typeFilter==='income'?'Credit':'Debit'}<span>×</span></button>}
         <button type="button" className={showMobileFilters?'dashboard-filter-add is-open':'dashboard-filter-add'} onClick={()=>setShowMobileFilters(value=>!value)}>{showMobileFilters?'− Close':'＋ Filter'}</button>
       </div>
-      <div className={showMobileFilters?'dashboard-mobile-filter-panel is-open':'dashboard-mobile-filter-panel'}><TransactionFilterPanel months={months} categories={categoryOptions} query={query} setQuery={setQuery} month={month} setMonth={setMonth} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} typeFilter={typeFilter} setTypeFilter={setTypeFilter} dateFrom={dateFrom} setDateFrom={setDateFrom} dateTo={dateTo} setDateTo={setDateTo} minAmount={minAmount} setMinAmount={setMinAmount} maxAmount={maxAmount} setMaxAmount={setMaxAmount} onClear={clearTransactionFilters} resultCount={filtered.length} defaultOpen={true}/></div>
+      <div className={showMobileFilters?'dashboard-mobile-filter-panel is-open':'dashboard-mobile-filter-panel'}>{expenseGroups.length>0&&<label className="dashboard-group-filter-field"><span>Group</span><select value={dashboardGroupFilter} onChange={event=>setDashboardGroupFilter(event.target.value)}><option value="all">All groups</option>{expenseGroups.map(group=><option key={group.id} value={group.name}>{group.name}</option>)}</select></label>}<TransactionFilterPanel months={months} categories={categoryOptions} query={query} setQuery={setQuery} month={month} setMonth={setMonth} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} typeFilter={typeFilter} setTypeFilter={setTypeFilter} dateFrom={dateFrom} setDateFrom={setDateFrom} dateTo={dateTo} setDateTo={setDateTo} minAmount={minAmount} setMinAmount={setMinAmount} maxAmount={maxAmount} setMaxAmount={setMaxAmount} onClear={clearTransactionFilters} resultCount={filtered.length} defaultOpen={true}/></div>
       <div className="dashboard-desktop-filter"><TransactionFilterPanel months={months} categories={categoryOptions} query={query} setQuery={setQuery} month={month} setMonth={setMonth} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} typeFilter={typeFilter} setTypeFilter={setTypeFilter} dateFrom={dateFrom} setDateFrom={setDateFrom} dateTo={dateTo} setDateTo={setDateTo} minAmount={minAmount} setMinAmount={setMinAmount} maxAmount={maxAmount} setMaxAmount={setMaxAmount} onClear={clearTransactionFilters} resultCount={filtered.length} defaultOpen={false}/></div>
       <div className="dashboard-mobile-content">
         <section className="dashboard-mobile-summary">
