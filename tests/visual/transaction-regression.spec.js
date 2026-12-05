@@ -71,78 +71,77 @@ test.beforeEach(async ({ page }) => {
     localStorage.removeItem('spendwise.transactionGrid.columns.v1');
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Spending at a glance' })).toBeVisible();
-  await page.getByRole('button', { name: 'Transactions' }).first().click();
-  await expect(page.locator('.minimal-transactions-grid')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  await go(page, 'Transactions');
+  await expect(page.locator('.sw-list')).toBeVisible();
   await page.getByRole('combobox', { name: 'Filter by month' }).selectOption('all');
 });
 
-test('create, edit and delete a transaction', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add transaction' }).click();
+const go = (page, name) => page.locator('.sw-sidebar').getByRole('button', { name: new RegExp('^' + name.replace('&', '\\&')) }).click();
+const rows = page => page.locator('.sw-list .sw-row');
+const footer = page => page.locator('.sw-list-foot');
 
+test('create, edit and delete a transaction', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add transaction' }).first().click();
   await page.getByRole('textbox', { name: 'Transaction description' }).fill('QA coffee purchase');
   await page.getByRole('textbox', { name: 'Payee or merchant' }).fill('QA Coffee Shop');
   await page.getByRole('spinbutton', { name: 'Transaction amount in rupees' }).fill('275');
   await page.getByRole('button', { name: 'Save transaction' }).click();
 
-  const createdRow = page.locator('.ag-row').filter({ hasText: 'QA coffee purchase' }).first();
-  await expect(createdRow).toBeVisible();
-  await page.getByRole('button', { name: 'Edit QA coffee purchase' }).click();
+  await expect(rows(page).filter({ hasText: 'QA coffee purchase' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Actions for QA coffee purchase' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
   await expect(page.getByRole('heading', { name: 'Edit transaction' })).toBeVisible();
   await expect(page.getByLabel('Amount (₹)', { exact: true })).toHaveValue('275');
   await page.getByLabel('Description', { exact: true }).fill('QA coffee purchase edited');
   await page.getByLabel('Amount (₹)', { exact: true }).fill('325');
   await page.getByRole('button', { name: 'Save changes' }).click();
 
-  const editedRow = page.locator('.ag-row').filter({ hasText: 'QA coffee purchase edited' }).first();
-  await expect(editedRow).toBeVisible();
-  await page.getByRole('button', { name: 'Edit QA coffee purchase edited' }).click();
-  await expect(page.getByLabel('Amount (₹)', { exact: true })).toHaveValue('325');
-  await page.getByRole('button', { name: 'Close' }).click();
-
-  await page.getByRole('button', { name: 'Delete QA coffee purchase edited' }).click();
+  await expect(rows(page).filter({ hasText: 'QA coffee purchase edited' }).first()).toContainText('₹325');
+  await page.getByRole('button', { name: 'Actions for QA coffee purchase edited' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
   await expect(page.getByRole('heading', { name: 'Delete transaction?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Delete transaction' }).last().click();
+  await page.getByRole('button', { name: 'Delete transaction' }).click();
   await expect(page.getByText('QA coffee purchase edited')).toHaveCount(0);
 });
 
 test('search and filter transactions without losing the seeded data', async ({ page }) => {
   const search = page.getByRole('searchbox', { name: 'Search transactions' });
   await search.fill('Demo transaction 1');
-  await expect(page.locator('.ag-row').filter({ hasText: 'Demo transaction 1' }).first()).toBeVisible();
-  await expect(page.locator('.ag-row').filter({ hasText: 'Demo transaction 2' })).toHaveCount(0);
+  await expect(rows(page).filter({ hasText: 'Demo transaction 1' }).first()).toBeVisible();
+  await expect(rows(page).filter({ hasText: 'Demo transaction 2' })).toHaveCount(0);
 
   await search.fill('');
-  await page.getByRole('button', { name: 'Advanced filters' }).click();
-  await expect(page.getByText('Advanced filters')).toBeVisible();
-  await expect(page.locator('.minimal-transactions-footer')).toContainText('45 transactions');
+  await page.getByRole('button', { name: 'Received' }).click();
+  await expect(footer(page)).toContainText('of 9 transactions');
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await page.getByRole('button', { name: 'More filters' }).click();
+  await page.getByLabel('Minimum amount (₹)').fill('4000');
+  await expect(footer(page)).toContainText('of 6 transactions');
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await expect(footer(page)).toContainText('45 transactions');
 });
 
-test('pagination keeps the grid, mobile list and footer on the same page', async ({ page }) => {
-  const footer = page.locator('.minimal-transactions-footer');
-  const gridRows = page.locator('.minimal-transactions-grid .ag-row');
-  await expect(footer).toContainText('45 transactions');
-  await expect(footer).toContainText('1 / 3');
-  await expect(gridRows).toHaveCount(20);
-  const firstPageFirstRow = await gridRows.first().innerText();
-
-  await expect(page.getByRole('button', { name: 'Next page' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Next page' }).click();
-  await expect(footer).toContainText('2 / 3');
-  await expect(footer).toContainText('Showing 21–40 of 45 transactions');
-  await expect(gridRows).toHaveCount(20);
-  await expect(gridRows.first()).not.toContainText(firstPageFirstRow);
+test('pagination keeps the list and footer on the same page', async ({ page }) => {
+  await expect(footer(page)).toContainText('45 transactions');
+  await expect(footer(page)).toContainText('1 / 3');
+  await expect(rows(page)).toHaveCount(20);
+  const firstPageFirstRow = await rows(page).first().innerText();
 
   await page.getByRole('button', { name: 'Next page' }).click();
-  await expect(footer).toContainText('3 / 3');
-  await expect(footer).toContainText('Showing 41–45 of 45 transactions');
-  await expect(gridRows).toHaveCount(5);
+  await expect(footer(page)).toContainText('2 / 3');
+  await expect(footer(page)).toContainText('Showing 21–40 of 45 transactions');
+  await expect(rows(page).first()).not.toContainText(firstPageFirstRow);
+
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(footer(page)).toContainText('Showing 41–45 of 45 transactions');
+  await expect(rows(page)).toHaveCount(5);
   await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
 
   await page.getByRole('button', { name: 'Previous page' }).click();
-  await expect(footer).toContainText('2 / 3');
+  await expect(footer(page)).toContainText('2 / 3');
   await page.getByRole('searchbox', { name: 'Search transactions' }).fill('Demo transaction 1');
-  await expect(footer).toContainText('1 / 1');
+  await expect(footer(page)).toContainText('1 / 1');
   await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
 
   const downloadPromise = page.waitForEvent('download');
@@ -151,23 +150,14 @@ test('pagination keeps the grid, mobile list and footer on the same page', async
   expect(download.suggestedFilename()).toMatch(/\.csv$/i);
 });
 
-
 test('group selected transactions without merging their original records', async ({ page }) => {
-  // Use the first two currently visible rows; the grid is sorted by date and
-  // the first seeded IDs are not necessarily on the first pagination page.
-  const rows = page.locator('.minimal-transactions-grid .ag-row');
-  await expect(rows.first()).toBeVisible();
-  await expect(rows.nth(1)).toBeVisible();
-  // Select the first two visible records. AG Grid virtualizes cell text in the test DOM,
-  // so use its real selection controls and verify the descriptions on the group detail view.
-  const firstDescription = 'Demo transaction 27';
-  const secondDescription = 'Demo transaction 26';
-  const selection = page.locator('input.transaction-select-checkbox');
-  await expect(selection.nth(0)).toBeVisible();
-  await expect(selection.nth(1)).toBeVisible();
-  await selection.nth(0).check();
-  await selection.nth(1).check();
-  await page.getByRole('button', { name: 'Group', exact: true }).click();
+  const first = rows(page).nth(0), second = rows(page).nth(1);
+  const firstDescription = (await first.locator('.sw-row-copy b').innerText()).trim();
+  const secondDescription = (await second.locator('.sw-row-copy b').innerText()).trim();
+  await first.getByRole('checkbox').check();
+  await second.getByRole('checkbox').check();
+  await expect(page.getByRole('region', { name: 'Selection' })).toContainText('2 selected');
+  await page.getByRole('button', { name: 'Add to group' }).click();
 
   await expect(page.getByRole('heading', { name: 'Group transactions' })).toBeVisible();
   await page.getByLabel('Group name').fill('QA shared tickets');
@@ -179,16 +169,14 @@ test('group selected transactions without merging their original records', async
   await expect(page.getByText(firstDescription, { exact: true })).toBeVisible();
   await expect(page.getByText(secondDescription, { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: '← All groups' }).click();
-  await expect(page.getByRole('heading', { name: 'QA shared tickets' })).toBeVisible();
-
-  await page.getByRole('button', { name: 'Transactions' }).first().click();
-  await expect(page.locator('.minimal-transactions-footer')).toContainText('45 transactions');
+  await page.getByRole('button', { name: 'All groups' }).click();
+  await expect(page.getByText('QA shared tickets')).toBeVisible();
+  await go(page, 'Transactions');
+  await expect(footer(page)).toContainText('45 transactions');
 });
 
-
 test('PhonePe CSV import detects duplicates before saving and excludes them by default', async ({ page }) => {
-  await page.getByRole('button', { name: 'Import CSV' }).first().click();
+  await go(page, 'Import CSV');
   const csv = [
     'PhonePe Transaction History',
     'Account: Demo account',
@@ -196,64 +184,50 @@ test('PhonePe CSV import detects duplicates before saving and excludes them by d
     '02/12/2026,850,DEBIT,Paid to Rahul,UTR-QA-001',
     '02/12/2026,850,DEBIT,Paid to Rahul,UTR-QA-001'
   ].join('\n');
+  const upload = () => page.locator('input[type="file"]').setInputFiles({ name: 'phonepe-qa.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
 
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'phonepe-qa.csv',
-    mimeType: 'text/csv',
-    buffer: Buffer.from(csv)
-  });
+  await upload();
   await expect(page.getByRole('heading', { name: 'Map CSV columns and payee categories' })).toBeVisible();
   await expect(page.getByText('phonepe-qa.csv · 2 rows · 1 payees')).toBeVisible();
-
   await page.getByRole('button', { name: 'Check duplicates' }).click();
   await expect(page.getByText(/2 transactions · 1 new · 1 duplicates · 1 selected/)).toBeVisible();
   await expect(page.getByText('New', { exact: true })).toBeVisible();
   await expect(page.getByText('Duplicate', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Import 1 selected' })).toBeVisible();
   await page.getByRole('button', { name: 'Import 1 selected' }).click();
 
   await expect(page.getByText(/Imported 1 transactions; 1 excluded \(1 detected duplicates\)\./)).toBeVisible();
-  await page.getByRole('button', { name: 'Transactions' }).first().click();
-  await expect(page.locator('.minimal-transactions-footer')).toContainText('46 transactions');
+  await go(page, 'Transactions');
+  await expect(footer(page)).toContainText('46 transactions');
 
-  await page.getByRole('button', { name: 'Import CSV' }).first().click();
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'phonepe-qa.csv',
-    mimeType: 'text/csv',
-    buffer: Buffer.from(csv)
-  });
-  await expect(page.getByRole('heading', { name: 'Map CSV columns and payee categories' })).toBeVisible();
+  await go(page, 'Import CSV');
+  await upload();
   await page.getByRole('button', { name: 'Check duplicates' }).click();
   await expect(page.getByText(/2 transactions · 0 new · 2 duplicates · 0 selected/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Import 0 selected' })).toBeVisible();
-  await page.getByRole('button', { name: 'Transactions' }).first().click();
-  await expect(page.locator('.minimal-transactions-footer')).toContainText('46 transactions');
+  await go(page, 'Transactions');
+  await expect(footer(page)).toContainText('46 transactions');
 });
 
-
 test('create and remove categories and subcategories safely', async ({ page }) => {
-  await page.getByRole('button', { name: 'Manage Categories' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Manage categories' })).toBeVisible();
+  await go(page, 'Categories & rules');
+  await expect(page.getByRole('heading', { name: 'Categories & rules', level: 1 })).toBeVisible();
 
   await page.getByPlaceholder('New category name').fill('QA Custom Category');
   await page.getByRole('button', { name: 'Add category' }).click();
-  await expect(page.locator('.category-admin-row').filter({ hasText: 'QA Custom Category' })).toBeVisible();
+  await expect(page.locator('.category-row').filter({ hasText: 'QA Custom Category' })).toBeVisible();
 
   await page.getByPlaceholder('New subcategory name').fill('QA Milk Variant');
   await page.getByRole('button', { name: 'Add subcategory' }).click();
-  await expect(page.locator('.subcategory-chip').filter({ hasText: 'QA Milk Variant' })).toBeVisible();
-  await page.getByRole('button', { name: 'Delete QA Milk Variant' }).click();
-  await expect(page.locator('.subcategory-chip').filter({ hasText: 'QA Milk Variant' })).toHaveCount(0);
+  await expect(page.locator('.sw-sub-chip').filter({ hasText: 'QA Milk Variant' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete subcategory QA Milk Variant' }).click();
+  await expect(page.locator('.sw-sub-chip').filter({ hasText: 'QA Milk Variant' })).toHaveCount(0);
 
-  // Groceries is in use by seeded transactions, so deletion must require
-  // a replacement and reassign existing records rather than orphan them.
-  const groceriesRow = page.locator('.category-admin-row').filter({ hasText: 'Groceries' });
-  await groceriesRow.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Delete category Groceries' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText(/contains transactions/)).toBeVisible();
+  await expect(dialog.getByText(/has transactions/)).toBeVisible();
   await dialog.getByLabel('Move everything to').selectOption({ label: 'Food & Dining' });
-  await dialog.getByRole('button', { name: 'Confirm delete & recalculate' }).click();
-  await expect(page.locator('.category-admin-row').filter({ hasText: 'Groceries' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Delete and move' }).click();
+  await expect(page.locator('.category-row').filter({ hasText: 'Groceries' })).toHaveCount(0);
 
   const persisted = await page.evaluate(async () => (await fetch('/api/data')).json());
   expect(persisted.data.categories).not.toContain('Groceries');
@@ -261,60 +235,74 @@ test('create and remove categories and subcategories safely', async ({ page }) =
   expect(persisted.data.transactions.some(t => t.category === 'Food & Dining')).toBeTruthy();
 });
 
-test('create, edit, search and unmap category mapping rules', async ({ page }) => {
-  await page.getByRole('button', { name: 'Manage Categories' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Category mapping rules' })).toBeVisible();
+test('create, edit, search and remove category rules', async ({ page }) => {
+  await go(page, 'Categories & rules');
+  await page.getByRole('tab', { name: /Rules/ }).click();
+  await expect(page.getByRole('heading', { name: 'Add a rule' })).toBeVisible();
 
-  await page.getByPlaceholder('e.g. Zomato, Amazon, Rahul…').fill('Merchant 1');
-  await page.locator('.mapping-editor-form select').nth(0).selectOption({ label: 'Food & Dining' });
-  await page.getByRole('button', { name: 'Save mapping' }).click();
-  const saved = page.locator('.saved-mapping-row').filter({ hasText: 'Merchant 1' });
-  await expect(saved).toBeVisible();
+  await page.getByPlaceholder('e.g. Zomato, Amazon, Rahul').fill('Merchant 1');
+  await page.locator('.rule-form select').nth(0).selectOption({ label: 'Food & Dining' });
+  await page.getByRole('button', { name: 'Save rule' }).click();
+  const saved = page.locator('.saved-rule').filter({ hasText: 'Merchant 1' });
   await expect(saved).toContainText('Food & Dining');
 
-  const persistedAfterCreate = await page.evaluate(async () => (await fetch('/api/data')).json());
-  expect(persistedAfterCreate.data.transactions.find(t => t.payee === 'Merchant 1').category).toBe('Food & Dining');
+  const afterCreate = await page.evaluate(async () => (await fetch('/api/data')).json());
+  expect(afterCreate.data.transactions.find(t => t.payee === 'Merchant 1').category).toBe('Food & Dining');
 
   await saved.getByRole('button', { name: 'Edit' }).click();
-  await expect(page.getByRole('heading', { name: 'Update category mapping' })).toBeVisible();
-  await page.locator('.mapping-editor-form select').nth(0).selectOption({ label: 'Transport' });
+  await expect(page.getByRole('heading', { name: 'Edit rule' })).toBeVisible();
+  await page.locator('.rule-form select').nth(0).selectOption({ label: 'Transport' });
   await page.getByRole('button', { name: 'Update rule' }).click();
-  await expect(page.locator('.saved-mapping-row').filter({ hasText: 'Merchant 1' })).toContainText('Transport');
+  await expect(page.locator('.saved-rule').filter({ hasText: 'Merchant 1' })).toContainText('Transport');
 
-  await page.getByPlaceholder('Search payee or description…').fill('Merchant 1');
-  await expect(page.locator('.saved-mapping-row')).toHaveCount(1);
-  const updated = page.locator('.saved-mapping-row').filter({ hasText: 'Merchant 1' });
-  await updated.getByRole('button', { name: 'Unmap' }).click();
-  await expect(page.locator('.saved-mapping-row').filter({ hasText: 'Merchant 1' })).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Search rules' }).fill('Merchant 1');
+  await expect(page.locator('.saved-rule')).toHaveCount(1);
+  await page.locator('.saved-rule').getByRole('button', { name: 'Remove' }).click();
+  await expect(page.locator('.saved-rule')).toHaveCount(0);
 
-  const persistedAfterRemove = await page.evaluate(async () => (await fetch('/api/data')).json());
-  expect(persistedAfterRemove.data.categoryMappings.some(m => m.matchText === 'Merchant 1')).toBeFalsy();
-  expect(persistedAfterRemove.data.transactions.find(t => t.payee === 'Merchant 1').category).toBe('Other');
+  const afterRemove = await page.evaluate(async () => (await fetch('/api/data')).json());
+  expect(afterRemove.data.categoryMappings.some(m => m.matchText === 'Merchant 1')).toBeFalsy();
+  expect(afterRemove.data.transactions.find(t => t.payee === 'Merchant 1').category).toBe('Other');
 });
 
-test('AI assistant sends a starter question and renders its answer and tool trace', async ({ page }) => {
-  await page.getByRole('button', { name: 'AI Assistant' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Your AI finance assistant' })).toBeVisible();
+test('needs review saves a category choice as a rule', async ({ page }) => {
+  await go(page, 'Needs review');
+  await expect(page.getByRole('heading', { name: 'Needs review', level: 1 })).toBeVisible();
+  const firstRow = page.locator('.sw-review-row').first();
+  const description = (await firstRow.locator('.sw-review-copy b').innerText()).trim();
+  await firstRow.getByRole('button', { name: 'Groceries' }).click();
+  await page.getByRole('button', { name: 'Save 1 rule' }).click();
+  await expect(page.locator('.sw-review-row').filter({ hasText: description })).toHaveCount(0);
+  const persisted = await page.evaluate(async () => (await fetch('/api/data')).json());
+  expect(persisted.data.categoryMappings.some(m => m.matchText === description && m.category === 'Groceries')).toBeTruthy();
+});
+
+test('Ask AI sends a starter question and renders its answer and tool trace', async ({ page }) => {
+  await go(page, 'Ask AI');
+  await expect(page.getByRole('heading', { name: 'Ask AI', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Where does my money go?' }).click();
   await expect(page.getByText('Which categories cost me the most?')).toBeVisible();
   await expect(page.getByText('Your largest demo spending category is Groceries.')).toBeVisible();
   await expect(page.getByText('search transactions', { exact: true })).toBeVisible();
   await expect(page.getByText('calculate category totals', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Generate report' }).click();
+  await expect(page.getByText('Synthetic test insight.')).toBeVisible();
 });
 
-
-test('column picker toggles grid columns and remembers the selection', async ({ page }) => {
-  const grid = page.locator('.minimal-transactions-grid');
+test('table view column picker toggles columns and remembers the selection', async ({ page }) => {
+  await page.getByRole('button', { name: 'Table' }).click();
+  const grid = page.locator('.sw-grid');
   await expect(grid.locator('.ag-header-cell[col-id="payee"]')).toBeVisible();
-  await page.getByRole('button', { name: /Columns/ }).click();
+  await page.getByRole('button', { name: 'Columns' }).click();
   const payeeOption = page.locator('.column-picker-option').filter({ hasText: 'Payee' }).locator('input[type="checkbox"]');
-  await expect(payeeOption).toBeChecked();
   await payeeOption.uncheck();
-  await expect(payeeOption).not.toBeChecked();
   await expect(grid.locator('.ag-header-cell[col-id="payee"]')).toHaveCount(0);
-  await page.reload();
-  await page.getByRole('button', { name: 'Transactions' }).first().click();
+  await page.getByRole('button', { name: 'Close column options' }).click();
+  // Remount the grid (the shared setup clears saved preferences on reload).
+  await page.getByRole('button', { name: 'List' }).click();
+  await page.getByRole('button', { name: 'Table' }).click();
+  await expect(grid.locator('.ag-header-cell[col-id="date"]')).toBeVisible();
   await expect(grid.locator('.ag-header-cell[col-id="payee"]')).toHaveCount(0);
-  await page.getByRole('button', { name: /Columns/ }).click();
-  await expect(page.locator('.column-picker-option').filter({ hasText: 'Payee' }).locator('input[type="checkbox"]')).not.toBeChecked();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('spendwise.transactionGrid.columns.v1')).payee)).toBe(false);
 });

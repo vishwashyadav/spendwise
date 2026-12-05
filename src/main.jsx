@@ -1,10 +1,9 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
-import './style.css';
-import './transactions-mobile.css';
-import './mobile-transaction-redesign.css';
-import MobileRedesignHost from './mobile-transaction-redesign.jsx';
+import 'ag-grid-community/styles/ag-grid.css';
+import 'ag-grid-community/styles/ag-theme-quartz.css';
+import './app.css';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
@@ -12,5 +11,4 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   });
 }
 
-const root = createRoot(document.getElementById('root'));
-root.render(<React.StrictMode><App/><MobileRedesignHost/></React.StrictMode>);
+createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
