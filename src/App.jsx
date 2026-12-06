@@ -723,7 +723,7 @@ export default function App() {
   const categoryChartDescription=categoryChartTitle==='By subcategory'?`Subcategory breakdown for ${categoryFilter}`:'Where your money goes';
   const avg=trend.length?trend.reduce((s,x)=>s+x.amount,0)/trend.length:0;
   // Overview filters are independent of the Transactions page filters.
-  const dashboardMonthOptions=useMemo(()=>[...new Set(effectiveTx.map(t=>String(t.date||t.transactionDate||'').slice(0,7)).filter(key=>/^\\d{4}-\\d{2}$/.test(key)))].sort((a,b)=>b.localeCompare(a)),[effectiveTx]);
+  const dashboardMonthOptions=useMemo(()=>[...new Set(effectiveTx.map(t=>String(t.date||t.transactionDate||'').slice(0,7)).filter(key=>/^\d{4}-\d{2}$/.test(key)))].sort((a,b)=>b.localeCompare(a)),[effectiveTx]);
   const dashboardBase=useMemo(()=>{
     const selectedGroup=dashboardGroupFilter==='all'?null:expenseGroups.find(group=>group.id===dashboardGroupFilter);
     const selectedIds=selectedGroup?new Set(selectedGroup.transactionIds||[]):null;
