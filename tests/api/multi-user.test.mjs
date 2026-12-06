@@ -142,6 +142,21 @@ test('PATCH saves only the changes and stays inside the user’s own data', asyn
   assert.equal((await stranger.call('PATCH', '/api/data', { upsert: {} })).status, 401);
 });
 
+test('split bills: people, splits and settlements are stored per user', async () => {
+  const people = [{ id: 'p-bro', name: 'Brother', createdAt: '2026-12-06T00:00:00Z' }];
+  const splits = [{ id: 's-ins', transactionId: 'a1', title: 'Parents insurance', date: '2026-12-02', total: 100, category: 'Health', subcategory: 'Insurance', paidBy: 'me', method: 'equal', shares: [{ personId: 'me', amount: 50 }, { personId: 'p-bro', amount: 50 }], createdAt: '2026-12-06T00:00:00Z' }];
+  const settlements = [{ id: 'st-1', personId: 'p-bro', amount: 50, date: '2026-12-05', direction: 'in', transactionId: null, createdAt: '2026-12-06T00:00:00Z' }];
+  const r = await admin.call('PATCH', '/api/data', { upsert: { people, splits, settlements } });
+  assert.equal(r.status, 200);
+  const d = (await admin.call('GET', '/api/data')).data.data;
+  assert.equal(d.people[0].name, 'Brother');
+  assert.deepEqual(d.splits[0].shares, splits[0].shares);
+  assert.equal(d.splits[0].transactionId, 'a1');
+  assert.equal(d.settlements[0].direction, 'in');
+  assert.equal(d.settlements[0].transactionId, undefined, 'null stays empty');
+  assert.equal((await bob.call('GET', '/api/data')).data.data.splits.length, 0, 'other users do not see them');
+});
+
 test('a save that would wipe many transactions at once is refused', async () => {
   const many = Array.from({ length: 30 }, (_, i) => tx('w' + i, 5 + i));
   await bob.call('PUT', '/api/data', doc(many));

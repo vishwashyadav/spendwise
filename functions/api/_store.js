@@ -21,6 +21,18 @@ const SPECS = {
   assetAdvances: {
     table: 'asset_advances', order: 'created_at, id',
     cols: [['name', 'name'], ['asset_type', 'assetType'], ['location', 'location'], ['seller', 'seller'], ['expected_value', 'expectedValue', 'num'], ['expected_date', 'expectedDate'], ['notes', 'notes'], ['status', 'status'], ['created_at', 'createdAt'], ['transaction_ids', 'transactionIds', 'json']]
+  },
+  people: {
+    table: 'people', order: 'name COLLATE NOCASE, id',
+    cols: [['name', 'name'], ['phone', 'phone'], ['created_at', 'createdAt']]
+  },
+  splits: {
+    table: 'splits', order: 'date DESC, id',
+    cols: [['transaction_id', 'transactionId'], ['title', 'title'], ['date', 'date'], ['total', 'total', 'num'], ['category', 'category'], ['subcategory', 'subcategory'], ['paid_by', 'paidBy'], ['method', 'method'], ['shares', 'shares', 'json'], ['note', 'note'], ['created_at', 'createdAt']]
+  },
+  settlements: {
+    table: 'settlements', order: 'date DESC, id',
+    cols: [['person_id', 'personId'], ['amount', 'amount', 'num'], ['date', 'date'], ['direction', 'direction'], ['transaction_id', 'transactionId'], ['note', 'note'], ['created_at', 'createdAt']]
   }
 };
 export const COLLECTIONS = Object.keys(SPECS);
@@ -75,7 +87,7 @@ export async function saveUserData(db, userId, data, { allowWipe = false } = {})
   const statements = [];
   const counts = {};
 
-  const { transactions, categoryMappings, expenseGroups, assetAdvances, ...meta } = data;
+  const meta = Object.fromEntries(Object.entries(data).filter(([k]) => !SPECS[k]));
   statements.push(db.prepare('INSERT INTO user_meta (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at')
     .bind(userId, JSON.stringify({ ...meta, schemaVersion: 1 }), new Date().toISOString()));
 
@@ -135,7 +147,7 @@ export async function applyChanges(db, userId, changes) {
 
   const statements = [];
   if (changes.meta && typeof changes.meta === 'object') {
-    const { transactions, categoryMappings, expenseGroups, assetAdvances, ...meta } = changes.meta;
+    const meta = Object.fromEntries(Object.entries(changes.meta).filter(([k]) => !SPECS[k]));
     statements.push(db.prepare('INSERT INTO user_meta (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at')
       .bind(userId, JSON.stringify({ ...meta, schemaVersion: 1 }), new Date().toISOString()));
   }
