@@ -49,7 +49,7 @@ function runTool(name, args, data) {
       .filter(t => !query || [t.description, t.payee, t.category, t.subcategory, t.reference, t.source].some(v => String(v || '').toLowerCase().includes(query)))
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
       .slice(0, limit)
-      .map(t => ({ date: t.date || null, description: t.description || '', payee: t.payee || '', amount: amount(t.amount), type: isIncome(t) ? 'income' : 'expense', category: t.category || 'Other', subcategory: t.subcategory || '', expenseGroup: byTransaction.get(t.id)?.name || null, groupTreatment: byTransaction.has(t.id) ? (isIncome(t) ? 'reimbursement' : 'group payment') : 'ungrouped' }));
+      .map(t => ({ date: t.date || null, description: t.description || '', payee: t.payee || '', amount: amount(t.amount), type: isIncome(t) ? 'income' : 'expense', category: t.category || 'Other', subcategory: t.subcategory || '', familyMembers: (t.familyMemberIds || []).map(id => { const member = (data.familyMembers || []).find(person => person.id === id); const ids = t.familyMemberIds || []; const cents = Math.round(amount(t.amount) * 100); const base = Math.floor(cents / Math.max(1, ids.length)), remainder = cents % Math.max(1, ids.length); return { name: member?.name || 'Family member', allocatedAmount: (base + (ids.indexOf(id) < remainder ? 1 : 0)) / 100 }; }), expenseGroup: byTransaction.get(t.id)?.name || null, groupTreatment: byTransaction.has(t.id) ? (isIncome(t) ? 'reimbursement' : 'group payment') : 'ungrouped' }));
   }
 
   if (name === 'get_category_breakdown') {
