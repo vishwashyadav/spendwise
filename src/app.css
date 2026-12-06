@@ -517,3 +517,13 @@ button.sw-stat small { color: var(--accent-hover); display: flex; align-items: c
   .sw-share-amt { min-width: 0; }
   .sw-seg-full button { font-size: 12px; }
 }
+
+/* Family-member picker: compact, responsive and isolated from generic form-input sizing. */
+.sw-family-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.sw-family-option { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 46px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink-2); font-size: 14px; font-weight: 500; cursor: pointer; transition: border-color .15s ease, background .15s ease, color .15s ease; }
+.sw-family-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.sw-family-option input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: 0 0 18px; width: 18px; min-width: 18px; height: 18px; min-height: 18px; margin: 0; padding: 0; border: 1.5px solid #94A3B8; border-radius: 5px; background: #fff; box-shadow: none; display: grid; place-items: center; }
+.sw-family-option input[type="checkbox"]:checked { border-color: var(--accent); background: var(--accent); }
+.sw-family-option input[type="checkbox"]:checked::after { content: ""; width: 8px; height: 4px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translateY(-1px); }
+.sw-family-option span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .sw-family-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; } .sw-family-option { min-height: 44px; padding: 8px 10px; font-size: 13px; } }
