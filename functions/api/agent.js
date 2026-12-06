@@ -49,7 +49,7 @@ function runTool(name, args, data) {
       .filter(t => !query || [t.description, t.payee, t.category, t.subcategory, t.reference, t.source].some(v => String(v || '').toLowerCase().includes(query)))
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
       .slice(0, limit)
-      .map(t => ({ date: t.date || null, description: t.description || '', payee: t.payee || '', amount: amount(t.amount), type: isIncome(t) ? 'income' : 'expense', category: t.category || 'Other', subcategory: t.subcategory || '', expenseGroup: byTransaction.get(t.id)?.name || null, groupTreatment: byTransaction.has(t.id) ? (isIncome(t) ? 'reimbursement' : 'group payment') : 'ungrouped' }));
+      .map(t => ({ date: t.date || null, description: t.description || '', payee: t.payee || '', amount: amount(t.amount), type: isIncome(t) ? 'income' : 'expense', category: t.category || 'Other', subcategory: t.subcategory || '', familyMembers: (t.familyMemberIds || []).map(id => { const member = (data.familyMembers || []).find(person => person.id === id); const ids = t.familyMemberIds || []; const cents = Math.round(amount(t.amount) * 100); const base = Math.floor(cents / Math.max(1, ids.length)), remainder = cents % Math.max(1, ids.length); return { name: member?.name || 'Family member', allocatedAmount: (base + (ids.indexOf(id) < remainder ? 1 : 0)) / 100 }; }), expenseGroup: byTransaction.get(t.id)?.name || null, groupTreatment: byTransaction.has(t.id) ? (isIncome(t) ? 'reimbursement' : 'group payment') : 'ungrouped' }));
   }
 
   if (name === 'get_category_breakdown') {
@@ -95,6 +95,23 @@ function runTool(name, args, data) {
     return [...monthly.values()].sort((a, b) => a.month.localeCompare(b.month)).slice(-count);
   }
 
+  if (name === 'get_family_member_breakdown') {
+    const members = Array.isArray(data.familyMembers) ? data.familyMembers : [];
+    const rows = transactions.filter(t => !isIncome(t) && dateInMonth(t, month));
+    const result = members.map(member => {
+      const tagged = rows.filter(t => (t.familyMemberIds || []).includes(member.id));
+      const allocatedExpense = tagged.reduce((sum, t) => {
+        const ids = Array.isArray(t.familyMemberIds) ? t.familyMemberIds : [];
+        if (!ids.length) return sum;
+        const cents = Math.round(amount(t.amount) * 100);
+        const base = Math.floor(cents / ids.length), remainder = cents % ids.length;
+        return sum + (base + (ids.indexOf(member.id) < remainder ? 1 : 0)) / 100;
+      }, 0);
+      return { name: member.name || 'Family member', allocatedExpense: Math.round(allocatedExpense * 100) / 100, transactionCount: tagged.length };
+    }).filter(member => member.transactionCount > 0);
+    return { period: month || 'all available dates', allocationMethod: 'Each tagged expense is divided equally among its tagged family members; any paise remainder is assigned in tag order. Untagged expenses are excluded.', familyMembers: result, allocatedTotal: Math.round(result.reduce((sum, member) => sum + member.allocatedExpense, 0) * 100) / 100 };
+  }
+
   if (name === 'list_expense_groups') {
     const query = String(args.query || '').trim().toLowerCase();
     return groups.filter(g => !query || [g.name, g.category, g.description].some(v => String(v || '').toLowerCase().includes(query)))
@@ -108,6 +125,7 @@ const tools = [
   { type: 'function', name: 'search_transactions', description: 'Search actual transactions by text, optional month and optional type. Returns at most 25 matching records.', strict: true, parameters: { type: 'object', properties: { query: { type: 'string' }, month: { type: ['string', 'null'] }, type: { type: ['string', 'null'], enum: ['expense', 'income', null] }, limit: { type: 'integer' } }, required: ['query', 'month', 'type', 'limit'], additionalProperties: false } },
   { type: 'function', name: 'get_category_breakdown', description: 'Get personal expenses grouped by category, optionally for a calendar month YYYY-MM. Expense group reimbursements reduce the group category total.', strict: true, parameters: { type: 'object', properties: { month: { type: ['string', 'null'] } }, required: ['month'], additionalProperties: false } },
   { type: 'function', name: 'get_monthly_trend', description: 'Get the latest monthly personal expense and income trend. Group reimbursements are netted against the month of the group’s first payment.', strict: true, parameters: { type: 'object', properties: { months: { type: 'integer' } }, required: ['months'], additionalProperties: false } },
+  { type: 'function', name: 'get_family_member_breakdown', description: 'Get expense totals allocated to each tagged family member. When a transaction is tagged to multiple family members, split its amount equally among them rather than counting the full amount for each person. Optionally scope to a calendar month YYYY-MM.', strict: true, parameters: { type: 'object', properties: { month: { type: ['string', 'null'], description: 'Calendar month YYYY-MM, or null for all dates.' } }, required: ['month'], additionalProperties: false } },
   { type: 'function', name: 'list_expense_groups', description: 'List existing expense groups and their paid, reimbursed and net personal expense totals. Optionally search group name, category or description.', strict: true, parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'], additionalProperties: false } }
 ];
 
@@ -145,6 +163,7 @@ export async function onRequestPost({ request, env }) {
       'You MUST use the available tools to answer questions about the user’s actual transactions, balances, spending, categories, groups or trends. Never guess financial data.',
       'Plan the minimum set of tool calls needed. You may call multiple read-only tools when useful. Explain the key figures and how you arrived at them.',
       'Treat expense groups correctly: payments and reimbursements belong together; reimbursements are not earned income, and net group expense is the user’s personal cost. Do not double-count group cash flows.',
+      'For questions about who an expense was for or family-member spending, use get_family_member_breakdown. A transaction tagged to multiple family members must be divided equally across those members, including paise-level remainder handling; never report its full amount for each member. Untagged transactions are not assigned to a family member.',
       'If the user asks for an action that changes data, explain that this first version is read-only and do not claim to have made changes. Never request bank credentials, OTPs or payment details.',
       'If a question is ambiguous, ask one concise clarification. If the data does not support a conclusion, say so. Be concise, practical and non-judgmental. Use ₹ and Indian number formatting where practical.'
     ].join(' ');
