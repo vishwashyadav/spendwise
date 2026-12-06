@@ -18,7 +18,7 @@ const seed = {
   transactions,
   rules: {},
   categories,
-  subcategories: {},
+  subcategories: { Transport: ['Cabs'] },
   categoryMappings: [],
   expenseGroups: []
 };
@@ -316,4 +316,38 @@ test('table view column picker toggles columns and remembers the selection', asy
   await expect(grid.locator('.ag-header-cell[col-id="date"]')).toBeVisible();
   await expect(grid.locator('.ag-header-cell[col-id="payee"]')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('spendwise.transactionGrid.columns.v1')).payee)).toBe(false);
+});
+
+test('a rule with an amount range and subcategory applies only inside the range', async ({ page }) => {
+  await go(page, 'Categories & rules');
+  await page.getByRole('tab', { name: /Rules/ }).click();
+  await page.getByPlaceholder('e.g. Zomato, Amazon, Rahul').fill('Merchant 1');
+  await page.locator('.rule-form select').nth(0).selectOption({ label: 'Transport' });
+  await page.locator('.rule-form select').nth(1).selectOption({ label: 'Cabs' });
+  await page.getByLabel('Amount from (₹)').fill('1500');
+  await page.getByLabel('Amount up to (₹)').fill('1800');
+  await page.getByRole('button', { name: 'Save rule' }).click();
+
+  const saved = page.locator('.saved-rule').filter({ hasText: 'Merchant 1' });
+  await expect(saved).toContainText('₹1,500 – ₹1,800');
+  await expect(saved).toContainText('Cabs');
+  await expect(saved).toContainText('Applies to 4');
+
+  const persisted = await page.evaluate(async () => (await fetch('/api/data')).json());
+  const byPayee = Object.fromEntries(persisted.data.transactions.map(t => [t.payee, t]));
+  for (const n of [15, 16, 17, 18]) {
+    expect(byPayee['Merchant ' + n].category).toBe('Transport');
+    expect(byPayee['Merchant ' + n].subcategory).toBe('Cabs');
+  }
+  expect(byPayee['Merchant 14'].subcategory).toBe('');
+  expect(byPayee['Merchant 19'].subcategory).toBe('');
+  expect(byPayee['Merchant 1'].subcategory).toBe('');
+  const rule = persisted.data.categoryMappings.find(m => m.matchText === 'Merchant 1');
+  expect([rule.minAmount, rule.maxAmount]).toEqual([1500, 1800]);
+
+  await page.getByLabel('Amount from (₹)').fill('900');
+  await page.getByLabel('Amount up to (₹)').fill('100');
+  await page.getByPlaceholder('e.g. Zomato, Amazon, Rahul').fill('Merchant 2');
+  await page.getByRole('button', { name: 'Save rule' }).click();
+  await expect(page.getByText('The minimum amount must be less than or equal to the maximum.')).toBeVisible();
 });

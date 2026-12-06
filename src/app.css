@@ -450,3 +450,4 @@ button.sw-stat small { color: var(--accent-hover); display: flex; align-items: c
 .sw-auth-card p.muted { font-size: 14px; margin-top: 6px; line-height: 1.5; }
 .sw-auth-form { display: flex; flex-direction: column; gap: 14px; }
 .sw-auth-form .sw-field span { display: flex; gap: 6px; align-items: baseline; }
+.sw-amount-chip { padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 500; }

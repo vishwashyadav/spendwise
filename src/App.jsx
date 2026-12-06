@@ -5,6 +5,7 @@ import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community';
 ModuleRegistry.registerModules([AllCommunityModule]);
 import { Wallet, Plus, Upload, Download, LogIn, LogOut, RefreshCw, Search, Trash2, Tags, ShieldCheck, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, Pencil, ReceiptText, Sparkles, LayoutGrid, Layers, Landmark, Inbox, Send, FileUp, Check, X, MoreHorizontal, ArrowLeft, Table2, ListChecks, KeyRound, CircleUser, List as ListIcon } from 'lucide-react';
 import { CategoryIcon, CategoryPill, categoryMeta } from './ui/categoryMeta.jsx';
+import { ruleFor, ruleMatches, classify, validateRule, describeAmountRange } from './lib/rules.js';
 import AuthScreen from './ui/AuthScreen.jsx';
 import AccountPage from './ui/AccountPage.jsx';
 
@@ -56,19 +57,13 @@ function extractCounterparty(description) {
   const service=text.match(/^paid\s*[-–:]\s*(.+?)\s*$/i);
   return service?service[1].trim():'';
 }
-function categoryForTransaction(transaction, mappings, legacyRules={}) {
-  const haystack=`${transaction.payee||''} ${transaction.description||''}`.toLowerCase();
-  const date=transaction.date||transaction.transactionDate||'';
-  const matches=(mappings||[]).filter(m=>m.active!==false&&m.matchText&&haystack.includes(m.matchText.toLowerCase())&&(!m.effectiveFrom||date>=m.effectiveFrom)&&(!m.effectiveTo||date<=m.effectiveTo)).sort((a,b)=>(b.effectiveFrom||'').localeCompare(a.effectiveFrom||''));
-  if(matches.length)return matches[0].category;
-  const legacyKey=Object.keys(legacyRules||{}).find(k=>k&&haystack.includes(k.toLowerCase()));
-  return legacyKey?legacyRules[legacyKey]:transaction.category||'Other';
-}
+const EMPTY_RULE={payee:'',category:'Other',subcategory:'',effectiveFrom:'',effectiveTo:'',minAmount:'',maxAmount:''};
 function recategorizeTransactions(transactions,mappings,legacyRules={}) {
-  return transactions.map(t=>{const haystack=`${t.payee||''} ${t.description||''}`.toLowerCase();const date=t.date||t.transactionDate||'';const match=(mappings||[]).filter(m=>m.active!==false&&m.matchText&&haystack.includes(m.matchText.toLowerCase())&&(!m.effectiveFrom||date>=m.effectiveFrom)&&(!m.effectiveTo||date<=m.effectiveTo)).sort((a,b)=>(b.effectiveFrom||'').localeCompare(a.effectiveFrom||''))[0];return match?{...t,category:match.category,subcategory:match.subcategory||''}:{...t,category:categoryForTransaction(t,mappings,legacyRules)};});
+  return transactions.map(t=>{const r=classify(t,mappings,legacyRules);return r.rule?{...t,category:r.category,subcategory:r.subcategory}:{...t,category:r.category};});
 }
 
-
+// Pre-fills the import mapper: category and subcategory for a payee, from the first of its
+// rows that a rule matches (rules can depend on amount, so each row is checked).
 function resolveImportedPayeeCategory(payee,rows,mapping,categoryMappings,legacyRules){
   const matchingRows=(rows||[]).filter(row=>{
     const explicit=mapping.payee&&mapping.payee!==mapping.description?String(row[mapping.payee]||'').trim():'';
@@ -79,10 +74,11 @@ function resolveImportedPayeeCategory(payee,rows,mapping,categoryMappings,legacy
     const rawDate=String(row[mapping.date]||'').trim();
     const dateMatch=rawDate.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/);
     const date=dateMatch?`${dateMatch[3].length===2?'20'+dateMatch[3]:dateMatch[3]}-${dateMatch[2].padStart(2,'0')}-${dateMatch[1].padStart(2,'0')}`:normalizeDate(rawDate);
-    const category=categoryForTransaction({payee,description:String(row[mapping.description]||''),date},categoryMappings,legacyRules);
-    if(category&&category!=='Other')return category;
+    const amount=Math.abs(Number(String(row[mapping.amount]||'').replace(/[^0-9.-]/g,''))||0);
+    const result=classify({payee,description:String(row[mapping.description]||''),date,amount,category:'Other'},categoryMappings,legacyRules);
+    if(result.category&&result.category!=='Other')return {category:result.category,subcategory:result.subcategory||''};
   }
-  return guessCategory(payee,legacyRules);
+  return {category:guessCategory(payee,legacyRules),subcategory:''};
 }
 
 function guessCategory(text, rules) {
@@ -219,7 +215,7 @@ export default function App() {
   const [savedMappingSearch,setSavedMappingSearch] = useState('');
   const [savedMappingCategory,setSavedMappingCategory] = useState('All');
   const [form,setForm] = useState({date:localDate(),description:'',payee:'',category:'Other',subcategory:'',amount:'',type:'expense'});
-  const [mapping,setMapping] = useState({payee:'',category:'Other',subcategory:'',effectiveFrom:'',effectiveTo:''});
+  const [mapping,setMapping] = useState(EMPTY_RULE);
   const [editingMappingId,setEditingMappingId] = useState(null);
   const [csvImport,setCsvImport] = useState(null);
   const [activeScreen,setActiveScreen] = useState('dashboard');
@@ -393,8 +389,8 @@ export default function App() {
         const aliases={date:['date','transactiondate','transactiondatetime','createdat','timestamp'],amount:['amount','transactionamount','totalamount'],debit:['debit','withdrawal','debitamount'],credit:['credit','deposit','creditamount'],type:['type','transactiontype','drcr'],description:['description','remark','narration','details','transactiondetails'],payee:['payee','recipient','paidto','merchant','beneficiary','counterparty','name'],reference:['utr','reference','transactionid'],status:['status','transactionstatus']};
         const map={};Object.entries(aliases).forEach(([k,a])=>map[k]=headers.find(h=>a.includes(norm(h)))||'');
         const payees=[...new Set(rows.map(r=>{const explicit=map.payee&&map.payee!==map.description?String(r[map.payee]||'').trim():'';return explicit||extractCounterparty(r[map.description])||'Unspecified payee';}).filter(Boolean))];
-        const cats={};payees.forEach(p=>{cats[p]=resolveImportedPayeeCategory(p,rows,map,data.categoryMappings,data.rules);});
-        setCsvImport({batchId:crypto.randomUUID(),fileName:file.name,headers,rows,mapping:map,payees,payeeCategories:cats,payeeSubcategories:{},preview:null});
+        const cats={},subs={};payees.forEach(p=>{const r=resolveImportedPayeeCategory(p,rows,map,data.categoryMappings,data.rules);cats[p]=r.category;subs[p]=r.subcategory;});
+        setCsvImport({batchId:crypto.randomUUID(),fileName:file.name,headers,rows,mapping:map,payees,payeeCategories:cats,payeeSubcategories:subs,payeeTouched:{},preview:null});
         setError('');
       },error:()=>setError('Unable to read CSV file.')});
     }catch{setError('Unable to read CSV file.');}
@@ -404,16 +400,18 @@ export default function App() {
       const mapping={...c.mapping,[field]:value};
       if(field==='payee'||field==='description'){
         const payees=[...new Set(c.rows.map(r=>{const explicit=mapping.payee&&mapping.payee!==mapping.description?String(r[mapping.payee]||'').trim():'';return explicit||extractCounterparty(r[mapping.description])||'Unspecified payee';}).filter(Boolean))];
-        const payeeCategories={};payees.forEach(p=>payeeCategories[p]=c.payeeCategories[p]&&c.payeeCategories[p]!=='Other'?c.payeeCategories[p]:resolveImportedPayeeCategory(p,c.rows,mapping,data.categoryMappings,data.rules));
-        return {...c,mapping,payees,payeeCategories,preview:null};
+        const payeeCategories={},payeeSubcategories={};payees.forEach(p=>{if(c.payeeTouched?.[p]){payeeCategories[p]=c.payeeCategories[p];payeeSubcategories[p]=c.payeeSubcategories?.[p]||'';}else{const r=resolveImportedPayeeCategory(p,c.rows,mapping,data.categoryMappings,data.rules);payeeCategories[p]=r.category;payeeSubcategories[p]=r.subcategory;}});
+        return {...c,mapping,payees,payeeCategories,payeeSubcategories,preview:null};
       }
       return {...c,mapping,preview:null};
     });
   }
-  function updatePayeeCategory(payee,category){setCsvImport(c=>({...c,preview:null,payeeCategories:{...c.payeeCategories,[payee]:category},payeeSubcategories:{...c.payeeSubcategories,[payee]:''}}));}
-  function updatePayeeSubcategory(payee,subcategory){setCsvImport(c=>({...c,preview:null,payeeSubcategories:{...c.payeeSubcategories,[payee]:subcategory}}));}
+  // A payee the person changes by hand keeps their choice for every row; otherwise each
+  // row is matched against the rules on import (amount ranges can differ per row).
+  function updatePayeeCategory(payee,category){setCsvImport(c=>({...c,preview:null,payeeCategories:{...c.payeeCategories,[payee]:category},payeeSubcategories:{...c.payeeSubcategories,[payee]:''},payeeTouched:{...c.payeeTouched,[payee]:true}}));}
+  function updatePayeeSubcategory(payee,subcategory){setCsvImport(c=>({...c,preview:null,payeeSubcategories:{...c.payeeSubcategories,[payee]:subcategory},payeeTouched:{...c.payeeTouched,[payee]:true}}));}
   function buildCsvImportPreview(){
-    const {rows,mapping:m,fileName,payeeCategories,payeeSubcategories={}}=csvImport;
+    const {rows,mapping:m,fileName,payeeCategories,payeeSubcategories={},payeeTouched={}}=csvImport;
     if(!m.date||!m.amount||!m.type){setError('Please map Transaction date, Amount, and Transaction type.');return null;}
     const imported=[];
     rows.forEach((row,rowIndex)=>{
@@ -429,8 +427,14 @@ export default function App() {
       const explicitPayee=m.payee&&m.payee!==m.description?val('payee'):'';
       const payee=explicitPayee||extractCounterparty(description)||'Unspecified payee';
       if(/fail|declin|revers|cancel/i.test(val('status')))return;
-      const category=payeeCategories[payee]&&payeeCategories[payee]!=='Other'?payeeCategories[payee]:(categoryForTransaction({date,payee,description},data.categoryMappings,data.rules)||guessCategory(payee+' '+description,data.rules));
-      imported.push({id:`csv-${csvImport.batchId}-${rowIndex}`,rowIndex,date,transactionDate:date,description,payee,amount,currency:'INR',type,category,subcategory:payeeSubcategories[payee]||'',reference:val('reference')||undefined,source:fileName,rawRow:row});
+      let category,subcategory;
+      if(payeeTouched[payee]){category=payeeCategories[payee]||'Other';subcategory=payeeSubcategories[payee]||'';}
+      else{
+        const r=classify({date,payee,description,amount,category:'Other'},data.categoryMappings,data.rules);
+        if(r.rule){category=r.category;subcategory=r.subcategory;}
+        else{category=payeeCategories[payee]&&payeeCategories[payee]!=='Other'?payeeCategories[payee]:(r.category!=='Other'?r.category:guessCategory(payee+' '+description,data.rules));subcategory=payeeSubcategories[payee]||'';}
+      }
+      imported.push({id:`csv-${csvImport.batchId}-${rowIndex}`,rowIndex,date,transactionDate:date,description,payee,amount,currency:'INR',type,category,subcategory,reference:val('reference')||undefined,source:fileName,rawRow:row});
     });
     const normalizeText=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'').trim();
     const transactionKeys=t=>{
@@ -476,34 +480,26 @@ export default function App() {
   }
   function addMapping(e) {
     e.preventDefault();
-    const matchText=mapping.payee.trim();
-    if(!matchText)return;
     const previous=(data.categoryMappings||[]).find(m=>m.id===editingMappingId);
-    const rule={id:editingMappingId||crypto.randomUUID(),matchText,category:mapping.category,subcategory:mapping.subcategory||'',effectiveFrom:mapping.effectiveFrom||'',effectiveTo:mapping.effectiveTo||'',createdAt:previous?.createdAt||new Date().toISOString()};
-    if(rule.effectiveFrom&&rule.effectiveTo&&rule.effectiveFrom>rule.effectiveTo){setError('Start date must be on or before end date.');return;}
+    const amountOrBlank=v=>v===''||v===null||v===undefined?'':Number(v);
+    const rule={id:editingMappingId||crypto.randomUUID(),matchText:mapping.payee.trim(),category:mapping.category,subcategory:mapping.subcategory||'',effectiveFrom:mapping.effectiveFrom||'',effectiveTo:mapping.effectiveTo||'',minAmount:amountOrBlank(mapping.minAmount),maxAmount:amountOrBlank(mapping.maxAmount),createdAt:previous?.createdAt||new Date().toISOString()};
+    const invalid=validateRule(rule);
+    if(invalid){setError(invalid);return;}
     const categoryMappings=editingMappingId?(data.categoryMappings||[]).map(m=>m.id===editingMappingId?rule:m):[...(data.categoryMappings||[]),rule];
-    const affectedTexts=[previous?.matchText,rule.matchText].filter(Boolean).map(x=>x.toLowerCase());
+    // Re-check only transactions this rule matches now or matched before the edit.
     const transactions=data.transactions.map(t=>{
-      const haystack=`${t.payee||''} ${t.description||''}`.toLowerCase();
-      if(!affectedTexts.some(x=>haystack.includes(x)))return t;
-      const matchingMapping=categoryMappings
-        .filter(m=>m.active!==false&&m.matchText&&haystack.includes(m.matchText.toLowerCase())
-          &&(!m.effectiveFrom||(t.date||t.transactionDate||'')>=m.effectiveFrom)
-          &&(!m.effectiveTo||(t.date||t.transactionDate||'')<=m.effectiveTo))
-        .sort((a,b)=>(b.effectiveFrom||'').localeCompare(a.effectiveFrom||''))[0];
-      return {
-        ...t,
-        category:categoryForTransaction({...t,category:'Other'},categoryMappings,data.rules),
-        subcategory:matchingMapping?.subcategory||''
-      };
+      if(!ruleMatches(rule,t)&&!(previous&&ruleMatches(previous,t)))return t;
+      const r=classify({...t,category:'Other',subcategory:''},categoryMappings,data.rules);
+      return {...t,category:r.category,subcategory:r.subcategory};
     });
     save({...data,categoryMappings,transactions});
-    setMapping({payee:'',category:'Other',subcategory:'',effectiveFrom:'',effectiveTo:''});
+    setMapping(EMPTY_RULE);
     setEditingMappingId(null);
+    setError('');
   }
   function editCategoryMapping(rule){
     setEditingMappingId(rule.id);
-    setMapping({payee:rule.matchText||'',category:rule.category||'Other',subcategory:rule.subcategory||'',effectiveFrom:rule.effectiveFrom||'',effectiveTo:rule.effectiveTo||''});
+    setMapping({payee:rule.matchText||'',category:rule.category||'Other',subcategory:rule.subcategory||'',effectiveFrom:rule.effectiveFrom||'',effectiveTo:rule.effectiveTo||'',minAmount:rule.minAmount??'',maxAmount:rule.maxAmount??''});
     setError('');
     window.scrollTo({top:0,behavior:'smooth'});
   }
@@ -514,13 +510,12 @@ export default function App() {
     for(const [description,category] of pending){
       const matchText=String(description||'').trim();
       if(!matchText)continue;
-      const existing=categoryMappings.findIndex(m=>m.matchText?.toLowerCase()===matchText.toLowerCase()&&!m.effectiveFrom&&!m.effectiveTo);
-      const rule={id:existing>=0?categoryMappings[existing].id:crypto.randomUUID(),matchText,category,effectiveFrom:'',effectiveTo:'',createdAt:new Date().toISOString()};
+      const existing=categoryMappings.findIndex(m=>m.matchText?.toLowerCase()===matchText.toLowerCase()&&!m.effectiveFrom&&!m.effectiveTo&&(m.minAmount===undefined||m.minAmount==='')&&(m.maxAmount===undefined||m.maxAmount===''));
+      const rule={id:existing>=0?categoryMappings[existing].id:crypto.randomUUID(),matchText,category,subcategory:otherSubcategoryChoices[description]||'',effectiveFrom:'',effectiveTo:'',minAmount:'',maxAmount:'',createdAt:new Date().toISOString()};
       if(existing>=0)categoryMappings[existing]=rule;else categoryMappings.push(rule);
     }
-    const withSubcategories=categoryMappings.map(m=>{const subcategory=otherSubcategoryChoices[m.matchText];return subcategory?{...m,subcategory}:m;});
-    const transactions=recategorizeTransactions(data.transactions,withSubcategories,data.rules);
-    await save({...data,categoryMappings:withSubcategories,transactions});
+    const transactions=recategorizeTransactions(data.transactions,categoryMappings,data.rules);
+    await save({...data,categoryMappings,transactions});
     setOtherCategoryChoices({});setOtherSubcategoryChoices({});
     await refresh();
   }
@@ -561,13 +556,12 @@ export default function App() {
     const removed=(data.categoryMappings||[]).find(m=>m.id===id);
     const categoryMappings=(data.categoryMappings||[]).filter(m=>m.id!==id);
     const transactions=data.transactions.map(t=>{
-      const haystack=`${t.payee||''} ${t.description||''}`.toLowerCase();
-      const date=t.date||t.transactionDate||'';
-      const matched=removed?.matchText&&haystack.includes(removed.matchText.toLowerCase())&&(!removed.effectiveFrom||date>=removed.effectiveFrom)&&(!removed.effectiveTo||date<=removed.effectiveTo);
-      return matched?{...t,category:categoryForTransaction({...t,category:'Other'},categoryMappings,data.rules),subcategory:''}:t;
+      if(!ruleMatches(removed,t))return t;
+      const r=classify({...t,category:'Other',subcategory:''},categoryMappings,data.rules);
+      return {...t,category:r.category,subcategory:r.subcategory};
     });
     save({...data,categoryMappings,transactions});
-    if(editingMappingId===id){setEditingMappingId(null);setMapping({payee:'',category:'Other',subcategory:'',effectiveFrom:'',effectiveTo:''});}
+    if(editingMappingId===id){setEditingMappingId(null);setMapping(EMPTY_RULE);}
   }
   const months=useMemo(()=>['all',...Array.from(new Set([monthKey(localDate()),...data.transactions.map(t=>monthKey(t.date))])).filter(x=>x!=='Unknown')],[data.transactions]);
   const filtered=useMemo(()=>{
@@ -1159,24 +1153,26 @@ export default function App() {
               {categoryOptions.map(c=><div className="sw-row category-row" key={c}><CategoryIcon category={c} size={34}/><div className="sw-row-copy"><b>{c}</b>{subcategoryOptions(c).length?<div className="sw-sub-chips">{subcategoryOptions(c).map(s=><span className="sw-sub-chip" key={s}>{s}<button type="button" aria-label={'Delete subcategory '+s} onClick={()=>deleteSubcategory(c,s)}><X size={12}/></button></span>)}</div>:<span><i className="only-mobile">{(categoryStats[c]?.count||0)} transactions</i></span>}</div><span className="sw-col-amt muted is-desktop">{(categoryStats[c]?.count||0).toLocaleString('en-IN')}</span><span className="sw-col-amt sw-amount">{money(categoryStats[c]?.spent||0)}</span><button type="button" className="sw-btn-ghost sw-btn-sm" style={{color:'var(--neg)',width:72}} aria-label={'Delete category '+c} onClick={()=>{setCategoryToDelete(c);setReplacementCategory(categoryOptions.find(x=>x!==c)||'');}}>Delete</button></div>)}
             </section>
           </>}
-          {categoriesTab==='rules'&&(()=>{const mappings=data.categoryMappings||[];const matches=m=>data.transactions.filter(t=>{const h=((t.payee||'')+' '+(t.description||'')).toLowerCase();const d=t.date||t.transactionDate||'';return h.includes(String(m.matchText||'').toLowerCase())&&(!m.effectiveFrom||d>=m.effectiveFrom)&&(!m.effectiveTo||d<=m.effectiveTo);}).length;const counts=new Map(mappings.map(m=>[m.id,matches(m)]));const covered=[...counts.values()].reduce((a,b)=>a+b,0);const visible=mappings.filter(m=>(m.matchText||'').toLowerCase().includes(savedMappingSearch.trim().toLowerCase())&&(savedMappingCategory==='All'||m.category===savedMappingCategory));return <>
+          {categoriesTab==='rules'&&(()=>{const mappings=data.categoryMappings||[];const counts=new Map(mappings.map(m=>[m.id,0]));let covered=0;for(const t of data.transactions){const r=ruleFor(t,mappings);if(r){covered++;counts.set(r.id,(counts.get(r.id)||0)+1);}}const visible=mappings.filter(m=>(m.matchText||'').toLowerCase().includes(savedMappingSearch.trim().toLowerCase())&&(savedMappingCategory==='All'||m.category===savedMappingCategory));return <>
             <section className="sw-stats"><Stat label="Saved rules" value={mappings.length}/><Stat label="Transactions matched" value={covered.toLocaleString('en-IN')}/><Stat label="Categories used" value={new Set(mappings.map(m=>m.category)).size}/></section>
             <section className="sw-card sw-card-pad" style={{display:'flex',flexDirection:'column',gap:16,...(editingMappingId?{borderColor:'var(--accent-line)'}:{})}}>
-              <div><h2 style={{fontSize:16,fontWeight:600}}>{editingMappingId?'Edit rule':'Add a rule'}</h2><p className="muted" style={{fontSize:13,marginTop:4}}>When a payee or description contains this text, use this category. Matching history is updated too.</p></div>
+              <div><h2 style={{fontSize:16,fontWeight:600}}>{editingMappingId?'Edit rule':'Add a rule'}</h2><p className="muted" style={{fontSize:13,marginTop:4}}>When a payee or description contains this text, use this category and subcategory. Matching history is updated too.</p></div>
               <form className="sw-form-grid rule-form" onSubmit={addMapping}>
                 <label className="sw-field">Text to match<input placeholder="e.g. Zomato, Amazon, Rahul" value={mapping.payee} onChange={e=>setMapping({...mapping,payee:e.target.value})} required/></label>
                 <label className="sw-field">Category<select value={mapping.category} onChange={e=>setMapping({...mapping,category:e.target.value,subcategory:''})}>{categoryOptions.map(c=><option key={c}>{c}</option>)}</select></label>
                 <label className="sw-field"><span>Subcategory <em>optional</em></span><select value={mapping.subcategory} onChange={e=>setMapping({...mapping,subcategory:e.target.value})}><option value="">None</option>{subcategoryOptions(mapping.category).map(c=><option key={c}>{c}</option>)}</select></label>
                 <label className="sw-field"><span>From <em>optional</em></span><input type="date" value={mapping.effectiveFrom} onChange={e=>setMapping({...mapping,effectiveFrom:e.target.value})}/></label>
                 <label className="sw-field"><span>Until <em>optional</em></span><input type="date" value={mapping.effectiveTo} onChange={e=>setMapping({...mapping,effectiveTo:e.target.value})}/></label>
-                <div className="is-wide sw-dialog-actions" style={{justifyContent:'flex-start'}}><button className="sw-btn" type="submit"><Check size={16}/>{editingMappingId?'Update rule':'Save rule'}</button>{editingMappingId&&<button type="button" className="sw-btn-2" onClick={()=>{setEditingMappingId(null);setMapping({payee:'',category:'Other',subcategory:'',effectiveFrom:'',effectiveTo:''});}}>Cancel</button>}<span className="muted" style={{fontSize:12}}>Leave dates empty to apply always. If rules overlap, the latest start date wins.</span></div>
+                <label className="sw-field"><span>Amount from (₹) <em>optional</em></span><input type="number" min="0" step="0.01" inputMode="decimal" placeholder="Any" value={mapping.minAmount} onChange={e=>setMapping({...mapping,minAmount:e.target.value})}/></label>
+                <label className="sw-field"><span>Amount up to (₹) <em>optional</em></span><input type="number" min="0" step="0.01" inputMode="decimal" placeholder="Any" value={mapping.maxAmount} onChange={e=>setMapping({...mapping,maxAmount:e.target.value})}/></label>
+                <div className="is-wide sw-dialog-actions" style={{justifyContent:'flex-start'}}><button className="sw-btn" type="submit"><Check size={16}/>{editingMappingId?'Update rule':'Save rule'}</button>{editingMappingId&&<button type="button" className="sw-btn-2" onClick={()=>{setEditingMappingId(null);setMapping(EMPTY_RULE);}}>Cancel</button>}<span className="muted" style={{fontSize:12}}>Leave dates and amounts empty to apply always. Amounts include both ends. If rules overlap, one with an amount range wins, then the latest start date.</span></div>
               </form>
             </section>
             <section className="sw-card sw-list">
               <div className="sw-list-head" style={{flexWrap:'wrap'}}><label className="sw-search"><Search size={16}/><input className="sw-input" type="search" aria-label="Search rules" placeholder="Search rules" value={savedMappingSearch} onChange={e=>setSavedMappingSearch(e.target.value)}/></label><ChipSelect label="Filter rules by category" value={savedMappingCategory} on={savedMappingCategory!=='All'} onChange={setSavedMappingCategory} options={[['All','All categories'],...categoryOptions.map(c=>[c,c])]}/></div>
               {visible.map(m=><div className={'sw-rule saved-rule'+(editingMappingId===m.id?' is-editing':'')} key={m.id}>
-                <div className="sw-rule-copy"><div><span className="muted">If text has</span> <b>“{m.matchText}”</b></div><p><CategoryPill category={m.category}/>{m.subcategory&&<span>{m.subcategory}</span>}<span>{m.effectiveFrom||m.effectiveTo?`${m.effectiveFrom?shortDate(m.effectiveFrom):'Any time'} → ${m.effectiveTo?shortDate(m.effectiveTo):'ongoing'}`:'Always'}</span></p></div>
-                <span className="sw-rule-count">{counts.get(m.id)} matches</span>
+                <div className="sw-rule-copy"><div><span className="muted">If text has</span> <b>“{m.matchText}”</b></div><p><CategoryPill category={m.category}/>{m.subcategory&&<span>{m.subcategory}</span>}<span>{m.effectiveFrom||m.effectiveTo?`${m.effectiveFrom?shortDate(m.effectiveFrom):'Any time'} → ${m.effectiveTo?shortDate(m.effectiveTo):'ongoing'}`:'Any date'}</span>{describeAmountRange(m,money)&&<span className="sw-amount-chip">{describeAmountRange(m,money)}</span>}</p></div>
+                <span className="sw-rule-count">Applies to {counts.get(m.id)}</span>
                 <div className="sw-actions"><button type="button" className="sw-btn-2 sw-btn-sm" onClick={()=>editCategoryMapping(m)}><Pencil size={14}/>Edit</button><button type="button" className="sw-btn-2 sw-btn-sm" style={{color:'var(--neg)'}} onClick={()=>removeCategoryMapping(m.id)}>Remove</button></div>
               </div>)}
               {!visible.length&&<p className="muted" style={{padding:20}}>{mappings.length?'No rules match your search.':'No rules yet. Add one above, or sort items in Needs review.'}</p>}

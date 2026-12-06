@@ -133,6 +133,12 @@ test('PATCH saves only the changes and stays inside the user’s own data', asyn
   await bob.call('PATCH', '/api/data', { delete: { transactions: ['a1', 'a2', 'a4'] }, upsert: {} });
   assert.equal((await admin.call('GET', '/api/data')).data.data.transactions.length, 3);
   assert.equal((await bob.call('PATCH', '/api/data', { upsert: { secrets: [{ id: 'x' }] } })).status, 400, 'unknown tables are rejected');
+  // Rules keep their amount range and subcategory through the database.
+  await admin.call('PATCH', '/api/data', { upsert: { categoryMappings: [{ id: 'r1', matchText: 'swiggy', category: 'Food & Dining', subcategory: 'Delivery', minAmount: 500, maxAmount: '', effectiveFrom: '', effectiveTo: '', createdAt: '2026-12-06T00:00:00Z' }] } });
+  const rule = (await admin.call('GET', '/api/data')).data.data.categoryMappings.find(m => m.id === 'r1');
+  assert.equal(rule.minAmount, 500);
+  assert.equal(rule.maxAmount, '');
+  assert.equal(rule.subcategory, 'Delivery');
   assert.equal((await stranger.call('PATCH', '/api/data', { upsert: {} })).status, 401);
 });
 
