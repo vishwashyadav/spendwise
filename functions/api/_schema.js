@@ -2,7 +2,7 @@
 // Tables are created on first use, so a fresh D1 database needs no manual SQL.
 // Bump SCHEMA_VERSION and add statements to MIGRATIONS for future changes.
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -95,6 +95,47 @@ const TABLES = [
     extra TEXT,
     PRIMARY KEY (user_id, id)
   )`,
+  // v3: event mode (tournaments, functions, trips). Separate from personal data:
+  // nothing in loadUserData/saveUserData reads or writes these tables.
+  `CREATE TABLE IF NOT EXISTS events (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT, description TEXT, start_date TEXT, end_date TEXT,
+    budget REAL, status TEXT NOT NULL DEFAULT 'active',
+    share_token TEXT UNIQUE,
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS event_members (
+    event_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    added_by TEXT, added_at TEXT NOT NULL,
+    PRIMARY KEY (event_id, user_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS event_members_user ON event_members (user_id)`,
+  `CREATE TABLE IF NOT EXISTS event_entries (
+    event_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    type TEXT NOT NULL, amount REAL NOT NULL, date TEXT, category TEXT, party TEXT, holder TEXT, note TEXT,
+    created_by TEXT, created_at TEXT NOT NULL, updated_by TEXT, updated_at TEXT,
+    PRIMARY KEY (event_id, id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS event_entries_date ON event_entries (event_id, date)`,
+  `CREATE TABLE IF NOT EXISTS event_budget_lines (
+    event_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    category TEXT NOT NULL, amount REAL NOT NULL,
+    PRIMARY KEY (event_id, id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS event_audit (
+    event_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    at TEXT NOT NULL, user_id TEXT, user_name TEXT, action TEXT NOT NULL, detail TEXT,
+    PRIMARY KEY (event_id, id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS event_audit_at ON event_audit (event_id, at)`,
   `CREATE TABLE IF NOT EXISTS schema_info (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL)`
 ];
 
