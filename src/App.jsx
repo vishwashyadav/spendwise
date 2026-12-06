@@ -144,6 +144,7 @@ function BarRow({category,label,value,percent,width}){
 }
 const dayLabel=date=>date==='Unknown'?'Date unavailable':new Date(date+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
 const shortDate=date=>date?new Date(date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'';
+function familyMemberAllocation(transaction, memberId) { const ids=Array.isArray(transaction?.familyMemberIds)?transaction.familyMemberIds:[]; if(!ids.length)return Number(transaction?.amount)||0; if(!ids.includes(memberId))return 0; const cents=Math.round((Number(transaction.amount)||0)*100),base=Math.floor(cents/ids.length),remainder=cents%ids.length; return (base+(ids.indexOf(memberId)<remainder?1:0))/100; }
 
 export default function App() {
   const [user,setUser] = useState(null);
@@ -219,7 +220,7 @@ export default function App() {
   const [otherMappingSearch,setOtherMappingSearch] = useState('');
   const [savedMappingSearch,setSavedMappingSearch] = useState('');
   const [savedMappingCategory,setSavedMappingCategory] = useState('All');
-  const [form,setForm] = useState({date:localDate(),description:'',payee:'',category:'Other',subcategory:'',amount:'',type:'expense'});
+  const [form,setForm] = useState({date:localDate(),description:'',payee:'',category:'Other',subcategory:'',amount:'',type:'expense',familyMemberIds:[]});
   const [mapping,setMapping] = useState(EMPTY_RULE);
   const [editingMappingId,setEditingMappingId] = useState(null);
   const [csvImport,setCsvImport] = useState(null);
@@ -228,6 +229,9 @@ export default function App() {
   const [showMobileFilters,setShowMobileFilters] = useState(false);
   const [dashboardPeriod,setDashboardPeriod] = useState('6');
   const [dashboardGroupFilter,setDashboardGroupFilter] = useState('all');
+  const [dashboardFamilyMemberFilter,setDashboardFamilyMemberFilter] = useState('all');
+  const [familyMemberDraft,setFamilyMemberDraft]=useState('');
+  const familyMembers=Array.isArray(data.familyMembers)?data.familyMembers:[];
   const [dashboardCategory,setDashboardCategory] = useState('all');
   const [dashboardMonthFilter,setDashboardMonthFilter] = useState('all');
   const [dashboardTextFilter,setDashboardTextFilter] = useState('');
@@ -344,13 +348,13 @@ export default function App() {
   }
   function openEditTransaction(transaction){
     setEditTarget(transaction);
-    setEditForm({...transaction,date:transaction.date||transaction.transactionDate||localDate(),description:transaction.description||'',payee:transaction.payee||'',category:transaction.category||'Other',subcategory:transaction.subcategory||'',amount:String(transaction.amount??''),type:transaction.type||'expense',reference:transaction.reference||'',source:transaction.source||'',currency:transaction.currency||'INR'});
+    setEditForm({...transaction,date:transaction.date||transaction.transactionDate||localDate(),description:transaction.description||'',payee:transaction.payee||'',category:transaction.category||'Other',subcategory:transaction.subcategory||'',amount:String(transaction.amount??''),type:transaction.type||'expense',familyMemberIds:Array.isArray(transaction.familyMemberIds)?transaction.familyMemberIds:[],reference:transaction.reference||'',source:transaction.source||'',currency:transaction.currency||'INR'});
   }
   async function saveEditedTransaction(e){
     e.preventDefault();if(!editTarget||!editForm||editSaving)return;
     const amount=Number(editForm.amount);
     if(!editForm.description.trim()||!Number.isFinite(amount)||amount<=0){setError('Enter a description and a valid amount greater than zero.');return;}
-    const updated={...editTarget,...editForm,date:editForm.date,transactionDate:editForm.date,description:editForm.description.trim(),payee:editForm.payee.trim()||editForm.description.trim(),category:editForm.category,subcategory:editForm.subcategory||'',amount,type:editForm.type};
+    const updated={...editTarget,...editForm,date:editForm.date,transactionDate:editForm.date,description:editForm.description.trim(),payee:editForm.payee.trim()||editForm.description.trim(),category:editForm.category,subcategory:editForm.subcategory||'',amount,type:editForm.type,familyMemberIds:Array.isArray(editForm.familyMemberIds)?editForm.familyMemberIds:[]};
     setEditSaving(true);
     try {
       const saved = await save({...data,transactions:data.transactions.map(t=>t.id===editTarget.id?updated:t)});
@@ -369,7 +373,7 @@ export default function App() {
     const amount=Number(form.amount);
     if(!form.description.trim()||!amount||amount<=0) return;
     const payee=form.payee.trim()||form.description.trim();
-    const next={...data,transactions:[{...form,id:crypto.randomUUID(),payee,amount,source:'Manual'},...data.transactions]};
+    const next={...data,transactions:[{...form,familyMemberIds:Array.isArray(form.familyMemberIds)?form.familyMemberIds:[],id:crypto.randomUUID(),payee,amount,source:'Manual'},...data.transactions]};
     save(next); setForm({...form,description:'',payee:'',amount:''}); setShowForm(false);
   }
   async function importCsv(file) {
@@ -733,22 +737,23 @@ export default function App() {
       const date=String(t.date||t.transactionDate||'');
       const haystack=[t.description,t.payee,t.category,t.subcategory].filter(Boolean).join(' ').toLocaleLowerCase();
       return (dashboardCategory==='all'||category===dashboardCategory)
+        &&(dashboardFamilyMemberFilter==='all'||(t.familyMemberIds||[]).includes(dashboardFamilyMemberFilter))
         &&(!selectedIds||selectedIds.has(t.id))
         &&(dashboardMonthFilter==='all'||date.slice(0,7)===dashboardMonthFilter)
         &&(!search||haystack.includes(search));
     });
-  },[effectiveTx,dashboardCategory,dashboardGroupFilter,dashboardMonthFilter,dashboardTextFilter,expenseGroups]);
+  },[effectiveTx,dashboardCategory,dashboardFamilyMemberFilter,dashboardGroupFilter,dashboardMonthFilter,dashboardTextFilter,expenseGroups]);
   const dashboardPeriodFiltered=useMemo(()=>{
     if(dashboardPeriod==='all')return dashboardBase;
     const months=Math.max(1,Number(dashboardPeriod)||6);
     const cutoff=new Date();cutoff.setDate(1);cutoff.setMonth(cutoff.getMonth()-(months-1));
     const cutoffKey=`${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,'0')}`;
     return dashboardBase.filter(t=>String(t.date||t.transactionDate||'').slice(0,7)>=cutoffKey);
-  },[dashboardBase,dashboardPeriod]);
+  },[dashboardBase,dashboardPeriod,dashboardFamilyMemberFilter]);
   const dashboardExpenses=useMemo(()=>dashboardPeriodFiltered.filter(t=>t.type!=='income'),[dashboardPeriodFiltered]);
   const dashboardIncome=useMemo(()=>dashboardPeriodFiltered.filter(t=>t.type==='income'),[dashboardPeriodFiltered]);
-  const dashboardSpent=dashboardExpenses.reduce((sum,t)=>sum+(Number(t.amount)||0),0);
-  const dashboardReceived=dashboardIncome.reduce((sum,t)=>sum+(Number(t.amount)||0),0);
+  const dashboardSpent=dashboardExpenses.reduce((sum,t)=>sum+(dashboardFamilyMemberFilter==='all'?(Number(t.amount)||0):familyMemberAllocation(t,dashboardFamilyMemberFilter)),0);
+  const dashboardReceived=dashboardIncome.reduce((sum,t)=>sum+(dashboardFamilyMemberFilter==='all'?(Number(t.amount)||0):familyMemberAllocation(t,dashboardFamilyMemberFilter)),0);
   const dashboardMonthCount=Math.max(1,Number(dashboardPeriod)||8);
   const dashboardMonthlyStacks=useMemo(()=>{
     const count=dashboardPeriod==='all'?8:Math.max(1,Number(dashboardPeriod)||8);
@@ -767,7 +772,7 @@ export default function App() {
     const rowMap=new Map(rows.map(row=>[row.monthKey,row]));
     dashboardExpenses.forEach(t=>{
       const row=rowMap.get(String(t.date||t.transactionDate||'').slice(0,7));if(!row)return;
-      const amount=Number(t.amount)||0;const category=dashboardCategory!=='all'?(String(t.subcategory||'').trim()||'Unspecified'):String(t.category||'Other');
+      const amount=dashboardFamilyMemberFilter==='all'?(Number(t.amount)||0):familyMemberAllocation(t,dashboardFamilyMemberFilter);const category=dashboardCategory!=='all'?(String(t.subcategory||'').trim()||'Unspecified'):String(t.category||'Other');
       const key=topCategories.includes(category)?category:(series.some(item=>item.key==='__other')?'__other':null);
       if(key){row[key]+=amount;row.total+=amount;}
     });
@@ -777,9 +782,9 @@ export default function App() {
   },[dashboardExpenses,dashboardPeriod,dashboardCategory]);
   const dashboardSubcategoryData=useMemo(()=>{
     const totals={};
-    dashboardExpenses.forEach(t=>{const name=dashboardCategory!=='all'?(String(t.subcategory||'').trim()||'Unspecified'):(t.category||'Other');totals[name]=(totals[name]||0)+(Number(t.amount)||0);});
+    dashboardExpenses.forEach(t=>{const name=dashboardCategory!=='all'?(String(t.subcategory||'').trim()||'Unspecified'):(t.category||'Other');totals[name]=(totals[name]||0)+(dashboardFamilyMemberFilter==='all'?(Number(t.amount)||0):familyMemberAllocation(t,dashboardFamilyMemberFilter));});
     return Object.entries(totals).map(([name,value])=>({name,value,percent:dashboardSpent?value/dashboardSpent*100:0})).sort((a,b)=>b.value-a.value).slice(0,5);
-  },[dashboardExpenses,dashboardSpent,dashboardCategory]);
+  },[dashboardExpenses,dashboardSpent,dashboardCategory,dashboardFamilyMemberFilter]);
   const dashboardActiveMonthKeys=useMemo(()=>[...new Set(dashboardExpenses.map(t=>String(t.date||t.transactionDate||'').slice(0,7)).filter(key=>/^\d{4}-\d{2}$/.test(key)))].sort(),[dashboardExpenses]);
   const dashboardAverage=dashboardActiveMonthKeys.length?dashboardSpent/dashboardActiveMonthKeys.length:0;
   const dashboardRangeLabel=dashboardActiveMonthKeys.length?`${new Date(dashboardActiveMonthKeys[0]+'-01T00:00:00').toLocaleDateString('en-IN',{month:'short'})}–${new Date(dashboardActiveMonthKeys[dashboardActiveMonthKeys.length-1]+'-01T00:00:00').toLocaleDateString('en-IN',{month:'short'})}`:'No activity';
@@ -803,7 +808,8 @@ export default function App() {
       if(t.type==='income')bucket.income+=Number(t.amount)||0;else bucket.expenses+=Number(t.amount)||0;
       if(t.type!=='income'){const category=t.category||'Other';const group=byCategory[category]||(byCategory[category]={amount:0,count:0});group.amount+=Number(t.amount)||0;group.count++;}
     }
-    const report={currency:'INR',period:{from:dateFrom||null,to:dateTo||null,month:month==='all'?'All selected months':month},totals:{expenses:expenseRows.reduce((sum,t)=>sum+(Number(t.amount)||0),0),income:incomeRows.reduce((sum,t)=>sum+(Number(t.amount)||0),0),expenseCount:expenseRows.length,incomeCount:incomeRows.length,transactionCount:filtered.length},monthly:Object.entries(byMonth).map(([period,v])=>({period,...Object.fromEntries(Object.entries(v).map(([k,n])=>[k,Math.round(n)]))})).slice(-18),categories:Object.entries(byCategory).map(([category,v])=>({category,amount:Math.round(v.amount),count:v.count})).sort((x,y)=>y.amount-x.amount).slice(0,15),expenseGroups:expenseGroups.map(g=>{const members=filtered.filter(t=>(g.transactionIds||[]).includes(t.id));const paid=members.filter(t=>t.type!=='income').reduce((n,t)=>n+(Number(t.amount)||0),0);const received=members.filter(t=>t.type==='income').reduce((n,t)=>n+(Number(t.amount)||0),0);return {name:g.name,category:g.category,paid:Math.round(paid),received:Math.round(received),net:Math.round(paid-received),transactionCount:members.length};}).filter(g=>g.transactionCount>0)};
+    const familyMemberExpenses=familyMembers.map(member=>({memberId:member.id,name:member.name,allocatedAmount:Math.round(expenseRows.reduce((sum,t)=>sum+familyMemberAllocation(t,member.id),0)),transactionCount:expenseRows.filter(t=>(t.familyMemberIds||[]).includes(member.id)).length})).filter(member=>member.allocatedAmount>0);
+    const report={currency:'INR',familyMemberExpenses,period:{from:dateFrom||null,to:dateTo||null,month:month==='all'?'All selected months':month},totals:{expenses:expenseRows.reduce((sum,t)=>sum+(Number(t.amount)||0),0),income:incomeRows.reduce((sum,t)=>sum+(Number(t.amount)||0),0),expenseCount:expenseRows.length,incomeCount:incomeRows.length,transactionCount:filtered.length},monthly:Object.entries(byMonth).map(([period,v])=>({period,...Object.fromEntries(Object.entries(v).map(([k,n])=>[k,Math.round(n)]))})).slice(-18),categories:Object.entries(byCategory).map(([category,v])=>({category,amount:Math.round(v.amount),count:v.count})).sort((x,y)=>y.amount-x.amount).slice(0,15),expenseGroups:expenseGroups.map(g=>{const members=filtered.filter(t=>(g.transactionIds||[]).includes(t.id));const paid=members.filter(t=>t.type!=='income').reduce((n,t)=>n+(Number(t.amount)||0),0);const received=members.filter(t=>t.type==='income').reduce((n,t)=>n+(Number(t.amount)||0),0);return {name:g.name,category:g.category,paid:Math.round(paid),received:Math.round(received),net:Math.round(paid-received),transactionCount:members.length};}).filter(g=>g.transactionCount>0)};
     try{const response=await fetch('/api/insights',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({report,question:question.trim()})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not generate insights. Please try again.');setInsightResult(result.insight||'No insight was returned.');}
     catch(error){setInsightError(error.message||'Something went wrong while generating insights.');}
     finally{setInsightLoading(false);}
@@ -837,7 +843,7 @@ export default function App() {
     const count=dashboardPeriod==='all'||Number(dashboardPeriod)>=12?12:Math.max(6,Number(dashboardPeriod)||6);
     const months=Array.from({length:count},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(count-1-i));return {key:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,label:d.toLocaleDateString('en-IN',{month:'short'}),long:d.toLocaleDateString('en-IN',{month:'long',year:'numeric'}),total:0,byCategory:{}};});
     const index=new Map(months.map(m=>[m.key,m]));
-    dashboardPeriodFiltered.forEach(t=>{if(t.type==='income')return;const m=index.get(String(t.date||t.transactionDate||'').slice(0,7));if(!m)return;const amount=Number(t.amount)||0;m.total+=amount;const c=dashboardCategory!=='all'?(String(t.subcategory||'').trim()||'Unspecified'):(t.category||'Other');m.byCategory[c]=(m.byCategory[c]||0)+amount;});
+    dashboardPeriodFiltered.forEach(t=>{if(t.type==='income')return;const m=index.get(String(t.date||t.transactionDate||'').slice(0,7));if(!m)return;const amount=dashboardFamilyMemberFilter==='all'?(Number(t.amount)||0):familyMemberAllocation(t,dashboardFamilyMemberFilter);m.total+=amount;const c=dashboardCategory!=='all'?(String(t.subcategory||'').trim()||'Unspecified'):(t.category||'Other');m.byCategory[c]=(m.byCategory[c]||0)+amount;});
     const max=Math.max(1,...months.map(m=>m.total));
     const highest=months.reduce((best,m)=>m.total>(best?.total||0)?m:best,null);
     return {months,max,highest};
@@ -846,13 +852,13 @@ export default function App() {
   const groupSummary=useMemo(()=>expenseGroups.map(g=>groupTotals(g)).reduce((a,t)=>({paid:a.paid+t.paid,received:a.received+t.received,collectible:a.collectible+t.collectible,payable:a.payable+t.payable}),{paid:0,received:0,collectible:0,payable:0}),[expenseGroups,data.transactions]);
   const dashboardGroupName=dashboardGroupFilter==='all'?'':(expenseGroups.find(g=>g.id===dashboardGroupFilter)?.name||'');
   const dashboardMonthLabel=dashboardMonthFilter==='all'?'':new Date(`${dashboardMonthFilter}-01T00:00:00`).toLocaleDateString('en-IN',{month:'short',year:'numeric'});
-  const dashboardFilterCount=(dashboardCategory!=='all'?1:0)+(dashboardGroupName?1:0)+(dashboardMonthFilter!=='all'?1:0)+(dashboardTextFilter.trim()?1:0);
+  const dashboardFilterCount=(dashboardCategory!=='all'?1:0)+(dashboardFamilyMemberFilter!=='all'?1:0)+(dashboardGroupName?1:0)+(dashboardMonthFilter!=='all'?1:0)+(dashboardTextFilter.trim()?1:0);
   const advancedFilterCount=[dateFrom,dateTo,minAmount,maxAmount].filter(Boolean).length;
   const activeFilterCount=[query.trim(),month!=='all',categoryFilter!=='all',typeFilter!=='all'].filter(Boolean).length+advancedFilterCount;
   const selectedTotal=selectedTransactions.reduce((n,t)=>n+(t.type==='income'?0:Number(t.amount)||0),0);
   const screen=activeScreen==='insights'?'agent':activeScreen;
   const aiEnabled=!!user?.aiEnabled;
-  const isMoreScreen=['advances','mapping','agent','import','categories','account'].includes(screen);
+  const isMoreScreen=['advances','mapping','agent','import','categories','family','account'].includes(screen);
   const importStep=!csvImport?1:csvImport.preview?3:2;
   const splitBalances=balances(data.people||[],data.splits,data.settlements);
   const navItems=[
@@ -864,7 +870,7 @@ export default function App() {
     ['mapping','Needs review',Inbox,otherTransactions.length||null],
     ...(aiEnabled?[['agent','Ask AI',Sparkles,null]]:[])
   ];
-  const utilityItems=[['import','Import CSV',Upload],['categories','Categories & rules',Tags]];
+  const utilityItems=[['import','Import CSV',Upload],['categories','Categories & rules',Tags],['family','Family members',Users]];
   const navButton=([key,label,Icon,count])=>key==='LABEL'?<span className="sw-nav-label" key={label}>{label}</span>:<button type="button" key={key} aria-current={screen===key?'page':undefined} className={'sw-nav-link'+(screen===key?' is-active':'')} onClick={()=>navigate(key)}><Icon size={17}/>{label}{count?<span className="sw-count">{count}</span>:null}</button>;
   const openAddTransaction=()=>{setForm(f=>({...f,date:localDate(),description:'',payee:'',amount:''}));setShowForm(true);setNavOpen(false);};
 
@@ -929,6 +935,7 @@ export default function App() {
           </PageHeader>
           {dashboardFilterCount>0&&<div className="sw-chips" aria-label="Active filters">
             {dashboardCategory!=='all'&&<button type="button" className="sw-chip" aria-label={'Remove filter '+dashboardCategory} onClick={()=>{setDashboardCategory('all');setDashboardSelectedMonth(null);}}>{dashboardCategory}<X size={13}/></button>}
+            {dashboardFamilyMemberFilter!=='all'&&<button type="button" className="sw-chip" aria-label="Remove family member filter" onClick={()=>setDashboardFamilyMemberFilter('all')}>{familyMembers.find(p=>p.id===dashboardFamilyMemberFilter)?.name||'Family member'}<X size={13}/></button>}
             {dashboardGroupName&&<button type="button" className="sw-chip" aria-label={'Remove filter '+dashboardGroupName} onClick={()=>{setDashboardGroupFilter('all');setDashboardSelectedMonth(null);}}><Layers size={13}/>{dashboardGroupName}<X size={13}/></button>}
             {dashboardMonthLabel&&<button type="button" className="sw-chip" aria-label={'Remove month filter '+dashboardMonthLabel} onClick={()=>setDashboardMonthFilter('all')}>{dashboardMonthLabel}<X size={13}/></button>}
             {dashboardTextFilter.trim()&&<button type="button" className="sw-chip" aria-label="Remove text filter" onClick={()=>setDashboardTextFilter('')}>“{dashboardTextFilter.trim()}”<X size={13}/></button>}
@@ -961,6 +968,7 @@ export default function App() {
                 <span className="sw-card-head" style={{margin:0,width:'100%'}}><h2>Splits</h2><span className="muted">{(data.people||[]).length} {(data.people||[]).length===1?'person':'people'}</span></span>
                 <span><span className="muted" style={{fontSize:12,fontWeight:500}}>{splitBalances.net>=0?'Overall, you’re owed':'Overall, you owe'}</span><strong style={{display:'block',fontSize:24,fontWeight:700}} className={splitBalances.net<0?'neg':'pos'}>{money(Math.abs(splitBalances.net))}</strong></span>
               </button>
+              {familyMembers.length>0&&<section className="sw-card sw-card-pad" style={{marginTop:14}}><div className="sw-card-head"><h2>Expenses by family member</h2><span className="muted">Allocated shares · {dashboardRangeLabel}</span></div><div className="sw-bar-list">{familyMembers.map(member=>{const amount=dashboardPeriodFiltered.filter(t=>t.type!=='income').reduce((sum,t)=>sum+familyMemberAllocation(t,member.id),0);return amount>0?<div className="sw-bar-row" key={member.id}><div className="sw-bar-body"><div className="sw-bar-top"><span>{member.name}</span><b>{money(amount)}</b></div><div className="sw-track"><i style={{width:`${dashboardSpent?Math.min(100,amount/dashboardSpent*100):0}%`}}/></div></div></div>:null;})}</div></section>}
               {aiEnabled&&<section className="sw-card-pad" style={{borderRadius:14,background:'var(--accent-soft)',display:'flex',flexDirection:'column',gap:12}}>
                 <b style={{display:'flex',alignItems:'center',gap:8,color:'var(--accent-ink)',fontSize:14}}><Sparkles size={17}/>Ask AI</b>
                 <p style={{fontSize:14,lineHeight:1.5,color:'#1E1B4B'}}>Ask about your spending in plain words, like “Where did my money go last month?”</p>
@@ -1221,6 +1229,14 @@ export default function App() {
           </>;})()}
         </>}
 
+        {screen==='family'&&<>
+          <PageHeader title="Family members" subtitle="Manage the people you can tag on transactions."/>
+          <section className="sw-card sw-card-pad">
+            <form className="sw-inline-form" onSubmit={async e=>{e.preventDefault();const name=familyMemberDraft.trim();if(!name)return;if(familyMembers.some(m=>m.name.toLowerCase()===name.toLowerCase())){setError('A family member with that name already exists.');return;}const saved=await save({...data,familyMembers:[...familyMembers,{id:crypto.randomUUID(),name,createdAt:new Date().toISOString()}]});if(saved)setFamilyMemberDraft('');}}><input className="sw-input" aria-label="Family member name" placeholder="Enter a name, e.g. Mother" value={familyMemberDraft} onChange={e=>setFamilyMemberDraft(e.target.value)} maxLength={60} required/><button className="sw-btn" type="submit"><Plus size={15}/>Add member</button></form>
+            {familyMembers.length?<div className="sw-bar-list" style={{marginTop:16}}>{familyMembers.map(member=><div className="sw-rule saved-rule" key={member.id}><div className="sw-rule-copy"><b>{member.name}</b><p className="muted">Tagged on {data.transactions.filter(t=>(t.familyMemberIds||[]).includes(member.id)).length} transactions</p></div><button type="button" className="sw-btn-2 sw-btn-sm" onClick={async()=>{if(!window.confirm(`Remove ${member.name} from family members? Existing transaction tags will be cleared.`))return;const transactions=data.transactions.map(t=>({...t,familyMemberIds:(t.familyMemberIds||[]).filter(id=>id!==member.id)}));await save({...data,familyMembers:familyMembers.filter(m=>m.id!==member.id),transactions});}}>Remove</button></div>)}</div>:<p className="muted" style={{marginTop:16}}>Add family members here, then tag them when recording an expense.</p>}
+          </section>
+        </>}
+
         {screen==='account'&&user&&<AccountPage user={user} onUserChange={u=>setUser(u)} onLogout={logout} onImportGithub={importFromGithub} PageHeader={PageHeader}/>}
 
         <footer className="sw-footer">Spendwise · Your data is private to your account</footer>
@@ -1229,7 +1245,7 @@ export default function App() {
 
     {/* ── Mobile navigation ─────────────────────────────────── */}
     {navOpen&&<><button type="button" className="sw-more-scrim" aria-label="Close menu" onClick={()=>setNavOpen(false)}/><nav className="sw-more-sheet" aria-label="More">
-      {[['advances','Advances',Landmark,assetAdvances.length||null],['mapping','Needs review',Inbox,otherTransactions.length||null],...(aiEnabled?[['agent','Ask AI',Sparkles,null]]:[]),['import','Import CSV',Upload,null],['categories','Categories & rules',Tags,null],['account','Account',CircleUser,null]].map(navButton)}
+      {[['advances','Advances',Landmark,assetAdvances.length||null],['mapping','Needs review',Inbox,otherTransactions.length||null],...(aiEnabled?[['agent','Ask AI',Sparkles,null]]:[]),['import','Import CSV',Upload,null],['categories','Categories & rules',Tags,null],['family','Family members',Users,null],['account','Account',CircleUser,null]].map(navButton)}
     </nav></>}
     <nav className="sw-bottom-nav" aria-label="Mobile navigation">
       <button type="button" className={screen==='dashboard'&&!navOpen?'is-active':''} aria-current={screen==='dashboard'?'page':undefined} onClick={()=>navigate('dashboard')}><LayoutGrid size={21}/>Home</button>
@@ -1244,8 +1260,9 @@ export default function App() {
       <label className="sw-field">Search transactions<input type="search" placeholder="Description, payee or category" value={dashboardTextFilter} onChange={e=>setDashboardTextFilter(e.target.value)}/></label>
       <label className="sw-field">Month<select value={dashboardMonthFilter} onChange={e=>{setDashboardMonthFilter(e.target.value);setDashboardSelectedMonth(null);}}><option value="all">All months</option>{dashboardMonthOptions.map(key=><option key={key} value={key}>{new Date(`${key}-01T00:00:00`).toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</option>)}</select></label>
       <label className="sw-field">Category<select value={dashboardCategory} onChange={e=>{setDashboardCategory(e.target.value);setDashboardSelectedMonth(null);}}><option value="all">All categories</option>{categoryOptions.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
+      {familyMembers.length>0&&<label className="sw-field">Family member<select value={dashboardFamilyMemberFilter} onChange={e=>{setDashboardFamilyMemberFilter(e.target.value);setDashboardSelectedMonth(null);}}><option value="all">All family members</option>{familyMembers.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}
       {expenseGroups.length>0&&<label className="sw-field">Group<select value={dashboardGroupFilter} onChange={e=>{setDashboardGroupFilter(e.target.value);setDashboardSelectedMonth(null);}}><option value="all">All transactions</option>{expenseGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
-      <div className="sw-dialog-actions"><button type="button" className="sw-btn-2" disabled={!dashboardFilterCount} onClick={()=>{setDashboardTextFilter('');setDashboardMonthFilter('all');setDashboardCategory('all');setDashboardGroupFilter('all');setDashboardSelectedMonth(null);}}>Clear</button><button type="button" className="sw-btn" onClick={()=>setDashboardFilterOpen(false)}>Show results</button></div>
+      <div className="sw-dialog-actions"><button type="button" className="sw-btn-2" disabled={!dashboardFilterCount} onClick={()=>{setDashboardTextFilter('');setDashboardMonthFilter('all');setDashboardCategory('all');setDashboardFamilyMemberFilter('all');setDashboardGroupFilter('all');setDashboardSelectedMonth(null);}}>Clear</button><button type="button" className="sw-btn" onClick={()=>setDashboardFilterOpen(false)}>Show results</button></div>
     </Dialog>}
     {splitDraft&&<SplitDialog draft={splitDraft} data={data} save={save} money={money} categoryOptions={categoryOptions} subcategoryOptions={subcategoryOptions} Dialog={Dialog} onClose={()=>setSplitDraft(null)}/>}
     {settleDraft&&<SettleDialog person={settleDraft.person} balance={settleDraft.balance} suggestion={settleDraft.suggestion} data={data} save={save} money={money} Dialog={Dialog} onClose={()=>setSettleDraft(null)}/>}
@@ -1258,6 +1275,7 @@ export default function App() {
         <label className="sw-field is-wide"><span>Payee <em>optional</em></span><input aria-label="Payee or merchant" placeholder="Shop, person or service" value={form.payee} onChange={e=>setForm({...form,payee:e.target.value})}/></label>
         <label className="sw-field">Category<select value={form.category} onChange={e=>setForm({...form,category:e.target.value,subcategory:''})}>{categoryOptions.map(c=><option key={c}>{c}</option>)}</select></label>
         <label className="sw-field">Subcategory<select value={form.subcategory} onChange={e=>setForm({...form,subcategory:e.target.value})}><option value="">None</option>{subcategoryOptions(form.category).map(c=><option key={c}>{c}</option>)}</select></label>
+        <div className="sw-field is-wide"><span>Paid for <em>optional · split equally across selected members</em></span><div className="sw-chips" style={{marginTop:8}}>{familyMembers.length?familyMembers.map(member=><label className="sw-chip" key={member.id} style={{display:'inline-flex',alignItems:'center',gap:6,cursor:'pointer'}}><input type="checkbox" checked={(form.familyMemberIds||[]).includes(member.id)} onChange={e=>setForm({...form,familyMemberIds:e.target.checked?[...new Set([...(form.familyMemberIds||[]),member.id])]:(form.familyMemberIds||[]).filter(id=>id!==member.id)})}/>{member.name}</label>):<span className="muted">No family members yet. Add them in Family members.</span>}</div></div>
         <div className="is-wide sw-dialog-actions"><button type="button" className="sw-btn-2" onClick={()=>setShowForm(false)}>Cancel</button><button className="sw-btn" type="submit">Save transaction</button></div>
       </form>
     </Dialog>}
@@ -1270,6 +1288,7 @@ export default function App() {
         <label className="sw-field is-wide">Payee<input value={editForm.payee} onChange={e=>setEditForm({...editForm,payee:e.target.value})}/></label>
         <label className="sw-field">Category<select value={editForm.category} onChange={e=>setEditForm({...editForm,category:e.target.value,subcategory:''})}>{categoryOptions.map(c=><option key={c}>{c}</option>)}</select></label>
         <label className="sw-field">Subcategory<select value={editForm.subcategory} onChange={e=>setEditForm({...editForm,subcategory:e.target.value})}><option value="">None</option>{subcategoryOptions(editForm.category).map(c=><option key={c}>{c}</option>)}</select></label>
+        <div className="sw-field is-wide"><span>Paid for <em>optional · split equally across selected members</em></span><div className="sw-chips" style={{marginTop:8}}>{familyMembers.length?familyMembers.map(member=><label className="sw-chip" key={member.id} style={{display:'inline-flex',alignItems:'center',gap:6,cursor:'pointer'}}><input type="checkbox" checked={(editForm.familyMemberIds||[]).includes(member.id)} onChange={e=>setEditForm({...editForm,familyMemberIds:e.target.checked?[...new Set([...(editForm.familyMemberIds||[]),member.id])]:(editForm.familyMemberIds||[]).filter(id=>id!==member.id)})}/>{member.name}</label>):<span className="muted">No family members yet. Add them in Family members.</span>}</div></div>
         <label className="sw-field">Reference / UTR<input value={editForm.reference} onChange={e=>setEditForm({...editForm,reference:e.target.value})}/></label>
         <label className="sw-field">Source<input value={editForm.source} onChange={e=>setEditForm({...editForm,source:e.target.value})}/></label>
         <div className="is-wide sw-dialog-actions"><button type="button" className="sw-btn-2" style={{marginRight:'auto',color:'var(--neg)'}} onClick={()=>{const t=editTarget;setEditTarget(null);setEditForm(null);setDeleteTarget(t);}}><Trash2 size={15}/>Delete</button><button type="button" className="sw-btn-2" onClick={()=>{setEditTarget(null);setEditForm(null);}}>Cancel</button><button type="submit" className="sw-btn" disabled={editSaving}>{editSaving?<><RefreshCw size={15} className="spin"/>Saving…</>:'Save changes'}</button></div>
