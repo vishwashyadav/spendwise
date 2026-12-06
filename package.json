@@ -7,16 +7,17 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/lib/groups.test.js"
+    "test": "node --test src/lib/groups.test.js src/lib/rules.test.js",
+    "test:api": "node --test tests/api/multi-user.test.mjs"
   },
   "dependencies": {
+    "ag-grid-community": "^33.3.2",
+    "ag-grid-react": "^33.3.2",
     "lucide-react": "^0.468.0",
     "papaparse": "^5.4.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "recharts": "^2.15.0",
-    "ag-grid-community": "^33.3.2",
-    "ag-grid-react": "^33.3.2"
+    "recharts": "^2.15.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
