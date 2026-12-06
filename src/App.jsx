@@ -3,13 +3,14 @@ import Papa from 'papaparse';
 import { AgGridReact } from 'ag-grid-react';
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community';
 ModuleRegistry.registerModules([AllCommunityModule]);
-import { Wallet, Plus, Upload, Download, LogIn, LogOut, RefreshCw, Search, Trash2, Tags, ShieldCheck, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, Pencil, ReceiptText, Sparkles, LayoutGrid, Layers, Landmark, Inbox, Send, FileUp, Check, X, MoreHorizontal, ArrowLeft, Table2, ListChecks, KeyRound, CircleUser, Users, List as ListIcon } from 'lucide-react';
+import { Wallet, Plus, Upload, Download, LogIn, LogOut, RefreshCw, Search, Trash2, Tags, ShieldCheck, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, Pencil, ReceiptText, Sparkles, LayoutGrid, Layers, Landmark, Inbox, Send, FileUp, Check, X, MoreHorizontal, ArrowLeft, Table2, ListChecks, KeyRound, CircleUser, Users, List as ListIcon, Trophy } from 'lucide-react';
 import { CategoryIcon, CategoryPill, categoryMeta } from './ui/categoryMeta.jsx';
 import { ruleFor, ruleMatches, classify, validateRule, describeAmountRange } from './lib/rules.js';
 import { ME, effectiveTransactions, shareOf, detachTransaction, balances } from './lib/splits.js';
 import { SplitDialog, SettleDialog, SplitsPeople } from './ui/Splits.jsx';
 import AuthScreen from './ui/AuthScreen.jsx';
 import AccountPage from './ui/AccountPage.jsx';
+import EventsPage from './ui/Events.jsx';
 
 const CATEGORIES = ['Food & Dining','Groceries','Transport','Shopping','Bills & Utilities','Entertainment','Health','Travel','Education','Rent','Family & Personal','EMI & Loans','Gifts & Donations','Investments','Cash Withdrawal','Home','Other'];
 const COLORS = ['#7666e8','#19a78b','#f59e0b','#e76f51','#4c91d8','#b56bd6','#d65d87','#84934b','#5e718b','#c18a52','#929292'];
@@ -858,7 +859,7 @@ export default function App() {
   const selectedTotal=selectedTransactions.reduce((n,t)=>n+(t.type==='income'?0:Number(t.amount)||0),0);
   const screen=activeScreen==='insights'?'agent':activeScreen;
   const aiEnabled=!!user?.aiEnabled;
-  const isMoreScreen=['advances','mapping','agent','import','categories','family','account'].includes(screen);
+  const isMoreScreen=['events','advances','mapping','agent','import','categories','family','account'].includes(screen);
   const importStep=!csvImport?1:csvImport.preview?3:2;
   const splitBalances=balances(data.people||[],data.splits,data.settlements);
   const navItems=[
@@ -866,6 +867,7 @@ export default function App() {
     ['transactions','Transactions',ReceiptText,null],
     ['groups','Splits',Users,(data.people||[]).filter(p=>splitBalances.byPerson.get(p.id)).length||null],
     ['advances','Advances',Landmark,assetAdvances.length||null],
+    ['events','Events',Trophy,null],
     ['LABEL','Tools'],
     ['mapping','Needs review',Inbox,otherTransactions.length||null],
     ...(aiEnabled?[['agent','Ask AI',Sparkles,null]]:[])
@@ -1238,6 +1240,7 @@ export default function App() {
           </section>
         </>}
 
+        {screen==='events'&&user&&<EventsPage PageHeader={PageHeader}/>}
         {screen==='account'&&user&&<AccountPage user={user} onUserChange={u=>setUser(u)} onLogout={logout} onImportGithub={importFromGithub} PageHeader={PageHeader}/>}
 
         <footer className="sw-footer">Spendwise · Your data is private to your account</footer>
@@ -1246,7 +1249,7 @@ export default function App() {
 
     {/* ── Mobile navigation ─────────────────────────────────── */}
     {navOpen&&<><button type="button" className="sw-more-scrim" aria-label="Close menu" onClick={()=>setNavOpen(false)}/><nav className="sw-more-sheet" aria-label="More">
-      {[['advances','Advances',Landmark,assetAdvances.length||null],['mapping','Needs review',Inbox,otherTransactions.length||null],...(aiEnabled?[['agent','Ask AI',Sparkles,null]]:[]),['import','Import CSV',Upload,null],['categories','Categories & rules',Tags,null],['family','Family members',Users,null],['account','Account',CircleUser,null]].map(navButton)}
+      {[['events','Events',Trophy,null],['advances','Advances',Landmark,assetAdvances.length||null],['mapping','Needs review',Inbox,otherTransactions.length||null],...(aiEnabled?[['agent','Ask AI',Sparkles,null]]:[]),['import','Import CSV',Upload,null],['categories','Categories & rules',Tags,null],['family','Family members',Users,null],['account','Account',CircleUser,null]].map(navButton)}
     </nav></>}
     <nav className="sw-bottom-nav" aria-label="Mobile navigation">
       <button type="button" className={screen==='dashboard'&&!navOpen?'is-active':''} aria-current={screen==='dashboard'?'page':undefined} onClick={()=>navigate('dashboard')}><LayoutGrid size={21}/>Home</button>

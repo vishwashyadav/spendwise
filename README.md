@@ -15,6 +15,20 @@ A mobile-friendly personal expenditure tracker built with React + Vite and hoste
 
 Users can select multiple existing transactions and create an Expense Group, or add ungrouped transactions to an existing group. Groups retain the original transaction records and store only their transaction IDs, name, category, optional description and creation timestamp in the private `data/spendwise.json` payload. Group detail views show gross payments, money received and net personal expense. Removing a transaction from a group never deletes the underlying transaction. A transaction can belong to only one group at a time.
 
+## Events (tournaments, functions, trips)
+
+**Events** in the menu lets one person run the money for a group event while everyone else follows along read-only. It is fully separate from personal data: event entries never appear in your transactions, totals or exports.
+
+- **Roles:** the creator is always an admin. Admins add other Spendwise accounts by email as *Admin* (can record money) or *Viewer* (read-only). Permissions are checked on the server for every request.
+- **Entries:** Collection (money in), Expense (money out, by category, optionally paid from someone's advance), Advance given (cash handed to a volunteer) and Advance returned.
+- **Summary:** collected, spent, cash in hand with the organiser, money still with volunteers, and budget vs actual per category.
+- **Upload CSV:** columns `Date, Type, Amount, Category, Party, Holder, Note` (a template is downloadable in the dialog). Any viewer can export entries to CSV.
+- **Activity log:** every change is recorded and visible to all members.
+- **Public link:** admins can turn on a read-only link (`/?event=TOKEN`) for people without an account. It hides member emails and can be rotated or turned off.
+- **Close event:** locks entries until an admin reopens it. Only the creator can delete an event.
+
+Tables (`events`, `event_members`, `event_entries`, `event_budget_lines`, `event_audit`) are created automatically (schema v3); existing tables are not changed.
+
 ## AI spending insights
 
 The **Ask AI** page can generate an on-demand spending report through a Cloudflare Pages Function at `/api/insights`. It sends only aggregated totals, month buckets and category summaries to the OpenAI API; it does not send transaction descriptions, payee names or raw transaction rows. The endpoint requires a signed-in account with Ask AI enabled and the server-side `OPENAI_API_KEY` secret. AI observations are informational and are not financial advice.
@@ -49,7 +63,7 @@ While `GITHUB_DATA_TOKEN` (and optionally `GITHUB_DATA_REPO`) are still set, the
 ## Tests
 - `npm test` — unit tests.
 - `npx playwright test` — UI tests with mocked APIs.
-- `npm run build && npm run test:api` — API tests against a local D1 through `wrangler pages dev` (sign-up, invites, per-user isolation, admin-only access, throttling, password reset).
+- `npm run build && npm run test:api` — API tests against a local D1 through `wrangler pages dev` (sign-up, invites, per-user isolation, admin-only access, throttling, password reset) and event mode (roles, read-only viewers, public link, isolation from personal data).
 
 
 ## Spendwise AI Agent (Milestone 1)
