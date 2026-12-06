@@ -2,7 +2,7 @@
 // Tables are created on first use, so a fresh D1 database needs no manual SQL.
 // Bump SCHEMA_VERSION and add statements to MIGRATIONS for future changes.
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -68,6 +68,30 @@ const TABLES = [
     id TEXT NOT NULL,
     name TEXT, asset_type TEXT, location TEXT, seller TEXT, expected_value REAL,
     expected_date TEXT, notes TEXT, status TEXT, created_at TEXT, transaction_ids TEXT,
+    extra TEXT,
+    PRIMARY KEY (user_id, id)
+  )`,
+  // v2: split bills
+  `CREATE TABLE IF NOT EXISTS people (
+    user_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    name TEXT, phone TEXT, created_at TEXT,
+    extra TEXT,
+    PRIMARY KEY (user_id, id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS splits (
+    user_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    transaction_id TEXT, title TEXT, date TEXT, total REAL, category TEXT, subcategory TEXT,
+    paid_by TEXT, method TEXT, shares TEXT, note TEXT, created_at TEXT,
+    extra TEXT,
+    PRIMARY KEY (user_id, id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS splits_user_tx ON splits (user_id, transaction_id)`,
+  `CREATE TABLE IF NOT EXISTS settlements (
+    user_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    person_id TEXT, amount REAL, date TEXT, direction TEXT, transaction_id TEXT, note TEXT, created_at TEXT,
     extra TEXT,
     PRIMARY KEY (user_id, id)
   )`,

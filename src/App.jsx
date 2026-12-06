@@ -3,9 +3,11 @@ import Papa from 'papaparse';
 import { AgGridReact } from 'ag-grid-react';
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community';
 ModuleRegistry.registerModules([AllCommunityModule]);
-import { Wallet, Plus, Upload, Download, LogIn, LogOut, RefreshCw, Search, Trash2, Tags, ShieldCheck, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, Pencil, ReceiptText, Sparkles, LayoutGrid, Layers, Landmark, Inbox, Send, FileUp, Check, X, MoreHorizontal, ArrowLeft, Table2, ListChecks, KeyRound, CircleUser, List as ListIcon } from 'lucide-react';
+import { Wallet, Plus, Upload, Download, LogIn, LogOut, RefreshCw, Search, Trash2, Tags, ShieldCheck, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, Pencil, ReceiptText, Sparkles, LayoutGrid, Layers, Landmark, Inbox, Send, FileUp, Check, X, MoreHorizontal, ArrowLeft, Table2, ListChecks, KeyRound, CircleUser, Users, List as ListIcon } from 'lucide-react';
 import { CategoryIcon, CategoryPill, categoryMeta } from './ui/categoryMeta.jsx';
 import { ruleFor, ruleMatches, classify, validateRule, describeAmountRange } from './lib/rules.js';
+import { ME, effectiveTransactions, shareOf, detachTransaction, balances } from './lib/splits.js';
+import { SplitDialog, SettleDialog, SplitsPeople } from './ui/Splits.jsx';
 import AuthScreen from './ui/AuthScreen.jsx';
 import AccountPage from './ui/AccountPage.jsx';
 
@@ -17,8 +19,8 @@ const localDate = () => { const d = new Date(); return new Date(d.getTime()-d.ge
 const initial = { transactions: [], rules: {}, schemaVersion: 1 };
 const APP_VERSION = '0.3.0';
 const BUILD_ID = 'multi-user-d1';
-const COLLECTIONS = ['transactions','categoryMappings','expenseGroups','assetAdvances'];
-const metaOf = d => { const { transactions, categoryMappings, expenseGroups, assetAdvances, ...meta } = d || {}; return meta; };
+const COLLECTIONS = ['transactions','categoryMappings','expenseGroups','assetAdvances','people','splits','settlements'];
+const metaOf = d => Object.fromEntries(Object.entries(d || {}).filter(([k]) => !COLLECTIONS.includes(k)));
 // Work out what changed between the last saved snapshot and the next one, so a
 // save only sends the changed rows (keeps the server inside its CPU budget).
 function diffData(prev, next) {
@@ -199,6 +201,9 @@ export default function App() {
   const [advanceSearch,setAdvanceSearch]=useState('');
   const [showAdvanceForm,setShowAdvanceForm]=useState(false);
   const [selectMode,setSelectMode]=useState(false);
+  const [splitDraft,setSplitDraft]=useState(null);
+  const [settleDraft,setSettleDraft]=useState(null);
+  const [splitsTab,setSplitsTab]=useState('people');
   const [dragOver,setDragOver]=useState(false);
   const [categoriesTab,setCategoriesTab]=useState('categories');
 
@@ -354,7 +359,7 @@ export default function App() {
     if(!transaction)return;
     // Close confirmation immediately; the save request may take time or fail.
     setDeleteTarget(null);
-    const next={...data,transactions:data.transactions.filter(t=>t.id!==transaction.id)};
+    const next={...data,transactions:data.transactions.filter(t=>t.id!==transaction.id),...detachTransaction(transaction.id,data.splits,data.settlements)};
     await save(next);
   }
   function addTransaction(e) {
@@ -583,7 +588,12 @@ export default function App() {
   useEffect(()=>{setTransactionPage(1);},[query,month,categoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,sortBy,sortDirection]);
   useEffect(()=>{setTransactionPage(page=>Math.min(page,Math.max(1,Math.ceil(filtered.length/20))));},[filtered.length]);
   useEffect(()=>{try{localStorage.setItem(transactionFilterPreferenceKey,JSON.stringify({month,categoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,sortBy,sortDirection}));}catch{}},[month,categoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,sortBy,sortDirection]);
-  const transactionSummary=useMemo(()=>{const expenses=filtered.filter(t=>t.type!=='income').reduce((sum,t)=>sum+(Number(t.amount)||0),0);const income=filtered.filter(t=>t.type==='income').reduce((sum,t)=>sum+(Number(t.amount)||0),0);return {expenses,income,net:income-expenses};},[filtered]);
+  // Split payments count only your share; money moved to settle up is neither spending nor income.
+  const effectiveTx=useMemo(()=>effectiveTransactions(data.transactions,data.splits,data.settlements),[data.transactions,data.splits,data.settlements]);
+  const effectiveById=useMemo(()=>new Map(effectiveTx.map(t=>[t.id,t])),[effectiveTx]);
+  const splitByTx=useMemo(()=>new Map((data.splits||[]).filter(x=>x.transactionId).map(x=>[x.transactionId,x])),[data.splits]);
+  const settlementByTx=useMemo(()=>new Map((data.settlements||[]).filter(x=>x.transactionId).map(x=>[x.transactionId,x])),[data.settlements]);
+  const transactionSummary=useMemo(()=>{let expenses=0,income=0;for(const t of filtered){const e=effectiveById.get(t.id);if(!e)continue;if(e.type==='income')income+=Number(e.amount)||0;else expenses+=Number(e.amount)||0;}return {expenses,income,net:income-expenses};},[filtered,effectiveById]);
   const transactionPageSize=20;
   const transactionPageCount=Math.max(1,Math.ceil(filtered.length/transactionPageSize));
   const transactionPageRows=filtered.slice((transactionPage-1)*transactionPageSize,transactionPage*transactionPageSize);
@@ -638,7 +648,7 @@ export default function App() {
     if(!attachIds.length){setError('All selected transactions already belong to a group.');return;}
     const groups=groupTargetId==='new'?[...expenseGroups,{id:groupId,name:groupName.trim(),category:groupCategory,description:groupDescription.trim(),createdAt:new Date().toISOString(),transactionIds:attachIds}]:expenseGroups.map(g=>g.id===groupId?{...g,transactionIds:[...new Set([...(g.transactionIds||[]),...attachIds])]}:g);
     const saved=await save({...data,expenseGroups:groups});
-    if(saved){setSelectedTransactionIds([]);setGroupDialogOpen(false);setActiveScreen('groups');setSelectedGroupId(groupId);}
+    if(saved){setSelectedTransactionIds([]);setGroupDialogOpen(false);setActiveScreen('groups');setSplitsTab('groups');setSelectedGroupId(groupId);}
   }
   async function removeFromGroup(groupId,transactionId){
     const groups=expenseGroups.map(g=>g.id===groupId?{...g,transactionIds:(g.transactionIds||[]).filter(id=>id!==transactionId)}:g).filter(g=>(g.transactionIds||[]).length>0);
@@ -715,8 +725,8 @@ export default function App() {
   const dashboardBase=useMemo(()=>{
     const selectedGroup=dashboardGroupFilter==='all'?null:expenseGroups.find(group=>group.id===dashboardGroupFilter);
     const selectedIds=selectedGroup?new Set(selectedGroup.transactionIds||[]):null;
-    return data.transactions.filter(t=>(dashboardCategory==='all'||(t.category||'Other')===dashboardCategory)&&(!selectedIds||selectedIds.has(t.id)));
-  },[data.transactions,dashboardCategory,dashboardGroupFilter,expenseGroups]);
+    return effectiveTx.filter(t=>(dashboardCategory==='all'||(t.category||'Other')===dashboardCategory)&&(!selectedIds||selectedIds.has(t.id)));
+  },[effectiveTx,dashboardCategory,dashboardGroupFilter,expenseGroups]);
   const dashboardPeriodFiltered=useMemo(()=>{
     if(dashboardPeriod==='all')return dashboardBase;
     const months=Math.max(1,Number(dashboardPeriod)||6);
@@ -832,10 +842,11 @@ export default function App() {
   const aiEnabled=!!user?.aiEnabled;
   const isMoreScreen=['advances','mapping','agent','import','categories','account'].includes(screen);
   const importStep=!csvImport?1:csvImport.preview?3:2;
+  const splitBalances=balances(data.people||[],data.splits,data.settlements);
   const navItems=[
     ['dashboard','Overview',LayoutGrid,null],
     ['transactions','Transactions',ReceiptText,null],
-    ['groups','Groups',Layers,expenseGroups.length||null],
+    ['groups','Splits',Users,(data.people||[]).filter(p=>splitBalances.byPerson.get(p.id)).length||null],
     ['advances','Advances',Landmark,assetAdvances.length||null],
     ['LABEL','Tools'],
     ['mapping','Needs review',Inbox,otherTransactions.length||null],
@@ -845,19 +856,30 @@ export default function App() {
   const navButton=([key,label,Icon,count])=>key==='LABEL'?<span className="sw-nav-label" key={label}>{label}</span>:<button type="button" key={key} aria-current={screen===key?'page':undefined} className={'sw-nav-link'+(screen===key?' is-active':'')} onClick={()=>navigate(key)}><Icon size={17}/>{label}{count?<span className="sw-count">{count}</span>:null}</button>;
   const openAddTransaction=()=>{setForm(f=>({...f,date:localDate(),description:'',payee:'',amount:''}));setShowForm(true);setNavOpen(false);};
 
+  const personName=id=>id===ME?'You':((data.people||[]).find(p=>p.id===id)?.name||'Someone');
   function renderTxRow(t,{selectable=false}={}){
     const selected=selectedTransactionIds.includes(t.id);
     const isIncome=t.type==='income';
+    const split=t.virtual?(data.splits||[]).find(x=>x.id===t.splitId):splitByTx.get(t.id);
+    const settlement=settlementByTx.get(t.id);
+    const full=Number(t.fullAmount??t.amount)||0;
+    const shown=split&&!t.virtual&&Number(split.total)>0?Math.round(shareOf(split,ME)*(full/Number(split.total))*100)/100:Number(t.amount)||0;
+    const splitWith=split?(split.shares||[]).filter(x=>x.personId!==ME).map(x=>personName(x.personId)).join(', '):'';
     const meta=[t.payee&&t.payee!==t.description?t.payee:null,t.subcategory,groupNameByTransaction.get(t.id)].filter(Boolean).join(' · ');
+    const tag=t.virtual?<span className="sw-tag"><Users size={11}/>Paid by {personName(split?.paidBy)} · your share</span>:split?<span className="sw-tag"><Users size={11}/>Split with {splitWith}</span>:settlement?<span className="sw-tag is-pos"><Check size={11}/>Settlement · {personName(settlement.personId)}</span>:null;
     return <div className={'sw-row'+(selected?' is-selected':'')} key={t.id}>
       {selectable&&<input type="checkbox" className="sw-col-check" aria-label={'Select '+(t.description||'transaction')} checked={selected} onChange={()=>toggleTransactionSelection(t.id)}/>}
       <CategoryIcon category={t.category} type={t.type} size={34}/>
-      <div className="sw-row-copy"><b>{t.description||t.payee||'Transaction'}</b><span><i className="only-mobile">{isIncome?'Received':(t.category||'Other')}{meta?' · ':''}</i>{meta||<i className="is-desktop">{isIncome?'Received':'Payment'}</i>}</span></div>
+      <div className="sw-row-copy"><b>{t.description||t.payee||'Transaction'}</b><span><i className="only-mobile">{isIncome?'Received':(t.category||'Other')}{meta||tag?' · ':''}</i>{meta}{meta&&tag?' ':''}{tag}{!meta&&!tag&&<i className="is-desktop">{isIncome?'Received':'Payment'}</i>}</span></div>
       <div className="sw-col-cat"><CategoryPill category={t.category||'Other'}/></div>
-      <div className="sw-col-amt"><span className={'sw-amount'+(isIncome?' is-in':'')}>{isIncome?'+':''}{money(t.amount)}</span></div>
+      <div className="sw-col-amt"><span className={'sw-amount'+(isIncome?' is-in':'')+(settlement?' is-muted':'')}>{isIncome?'+':''}{money(shown)}</span>{split&&!t.virtual&&<small className="sw-run">of {money(full)}</small>}</div>
       <div className="sw-menu-wrap sw-col-act">
-        <button type="button" className="sw-icon-btn" aria-label={'Actions for '+(t.description||'transaction')} aria-expanded={openTransactionMenuId===t.id} onClick={()=>setOpenTransactionMenuId(id=>id===t.id?null:t.id)}><MoreHorizontal size={18}/></button>
-        {openTransactionMenuId===t.id&&<><button type="button" className="sw-menu-scrim" aria-label="Close menu" onClick={()=>setOpenTransactionMenuId(null)}/><div className="sw-menu" role="menu"><button type="button" role="menuitem" onClick={()=>{setOpenTransactionMenuId(null);openEditTransaction(t);}}><Pencil size={15}/>Edit</button><button type="button" role="menuitem" className="is-danger" onClick={()=>{setOpenTransactionMenuId(null);setDeleteTarget(t);}}><Trash2 size={15}/>Delete</button></div></>}
+        {!t.virtual&&<button type="button" className="sw-icon-btn" aria-label={'Actions for '+(t.description||'transaction')} aria-expanded={openTransactionMenuId===t.id} onClick={()=>setOpenTransactionMenuId(id=>id===t.id?null:t.id)}><MoreHorizontal size={18}/></button>}
+        {t.virtual&&<button type="button" className="sw-icon-btn" aria-label={'Edit split '+(t.description||'')} onClick={()=>setSplitDraft({split})}><Pencil size={15}/></button>}
+        {openTransactionMenuId===t.id&&<><button type="button" className="sw-menu-scrim" aria-label="Close menu" onClick={()=>setOpenTransactionMenuId(null)}/><div className="sw-menu" role="menu">
+          {!isIncome&&!settlement&&<button type="button" role="menuitem" onClick={()=>{setOpenTransactionMenuId(null);setSplitDraft(split?{split,transaction:t}:{transaction:t});}}><Users size={15}/>{split?'Edit split':'Split…'}</button>}
+          <button type="button" role="menuitem" onClick={()=>{setOpenTransactionMenuId(null);openEditTransaction(t);}}><Pencil size={15}/>Edit</button>
+          <button type="button" role="menuitem" className="is-danger" onClick={()=>{setOpenTransactionMenuId(null);setDeleteTarget(t);}}><Trash2 size={15}/>Delete</button></div></>}
       </div>
     </div>;
   }
@@ -922,8 +944,8 @@ export default function App() {
             </section>
             <div className="is-side">
               <button type="button" className="sw-card sw-card-pad" style={{textAlign:'left',display:'flex',flexDirection:'column',gap:12}} onClick={()=>navigate('groups')}>
-                <span className="sw-card-head" style={{margin:0,width:'100%'}}><h2>Groups</h2><span className="muted">{expenseGroups.length} {expenseGroups.length===1?'group':'groups'}</span></span>
-                <span><span className="muted" style={{fontSize:12,fontWeight:500}}>Others owe you</span><strong style={{display:'block',fontSize:24,fontWeight:700}} className="pos">{money(groupSummary.collectible)}</strong></span>
+                <span className="sw-card-head" style={{margin:0,width:'100%'}}><h2>Splits</h2><span className="muted">{(data.people||[]).length} {(data.people||[]).length===1?'person':'people'}</span></span>
+                <span><span className="muted" style={{fontSize:12,fontWeight:500}}>{splitBalances.net>=0?'Overall, you’re owed':'Overall, you owe'}</span><strong style={{display:'block',fontSize:24,fontWeight:700}} className={splitBalances.net<0?'neg':'pos'}>{money(Math.abs(splitBalances.net))}</strong></span>
               </button>
               {aiEnabled&&<section className="sw-card-pad" style={{borderRadius:14,background:'var(--accent-soft)',display:'flex',flexDirection:'column',gap:12}}>
                 <b style={{display:'flex',alignItems:'center',gap:8,color:'var(--accent-ink)',fontSize:14}}><Sparkles size={17}/>Ask AI</b>
@@ -977,9 +999,12 @@ export default function App() {
 
         {/* ── Groups ─────────────────────────────────────────── */}
         {screen==='groups'&&<>
-          <PageHeader title="Groups" subtitle="Keep related payments and paybacks together. Original transactions stay as they are.">
-            <button type="button" className="sw-btn" onClick={()=>{navigate('transactions');setSelectMode(true);}}><Plus size={16}/>New group</button>
+          <PageHeader title="Splits" subtitle="Shared costs with family and friends. Your spending counts only your share.">
+            {splitsTab==='people'?<button type="button" className="sw-btn" onClick={()=>setSplitDraft({})}><Plus size={16}/>Add shared expense</button>:<button type="button" className="sw-btn" onClick={()=>{navigate('transactions');setSelectMode(true);}}><Plus size={16}/>New group</button>}
           </PageHeader>
+          <div className="sw-tabs" role="tablist"><button type="button" role="tab" aria-selected={splitsTab==='people'} className={splitsTab==='people'?'is-on':''} onClick={()=>setSplitsTab('people')}>People <span className="sw-count">{(data.people||[]).length}</span></button><button type="button" role="tab" aria-selected={splitsTab==='groups'} className={splitsTab==='groups'?'is-on':''} onClick={()=>setSplitsTab('groups')}>Groups <span className="sw-count">{expenseGroups.length}</span></button></div>
+          {splitsTab==='people'&&<SplitsPeople data={data} save={save} money={money} shortDate={shortDate} Stat={Stat} onSplit={sp=>setSplitDraft({split:sp,transaction:sp.transactionId?data.transactions.find(t=>t.id===sp.transactionId):null})} onSettle={(person,balance,suggestion)=>setSettleDraft({person,balance,suggestion})} onAddShared={personId=>setSplitDraft({personId:typeof personId==='string'?personId:undefined})}/>}
+          {splitsTab==='groups'&&<>
           <section className="sw-stats" aria-label="Group summary">
             <Stat hero label="Others owe you" value={money(groupSummary.collectible)} tone="pos" note="Estimate — not a split"/>
             <Stat label="You paid" value={money(groupSummary.paid)} note={`Across ${expenseGroups.length} groups`}/>
@@ -1001,6 +1026,7 @@ export default function App() {
             </button>;})}
             <button type="button" className="sw-add-card" onClick={()=>{navigate('transactions');setSelectMode(true);}}><Plus size={22}/>New group<small className="muted" style={{fontWeight:400}}>Select transactions to group</small></button>
           </div>}
+        </>}
         </>}
 
         {/* ── Advances ───────────────────────────────────────── */}
@@ -1195,7 +1221,7 @@ export default function App() {
       <button type="button" className={screen==='dashboard'&&!navOpen?'is-active':''} aria-current={screen==='dashboard'?'page':undefined} onClick={()=>navigate('dashboard')}><LayoutGrid size={21}/>Home</button>
       <button type="button" className={screen==='transactions'&&!navOpen?'is-active':''} aria-current={screen==='transactions'?'page':undefined} onClick={()=>navigate('transactions')}><ReceiptText size={21}/>Activity</button>
       <button type="button" className="sw-fab" aria-label="Add transaction" onClick={openAddTransaction}><Plus size={24}/></button>
-      <button type="button" className={screen==='groups'&&!navOpen?'is-active':''} aria-current={screen==='groups'?'page':undefined} onClick={()=>navigate('groups')}><Layers size={21}/>Groups</button>
+      <button type="button" className={screen==='groups'&&!navOpen?'is-active':''} aria-current={screen==='groups'?'page':undefined} onClick={()=>navigate('groups')}><Users size={21}/>Splits</button>
       <button type="button" className={navOpen||isMoreScreen?'is-active':''} aria-expanded={navOpen} onClick={()=>setNavOpen(v=>!v)}><MoreHorizontal size={21}/>More</button>
     </nav>
 
@@ -1205,6 +1231,8 @@ export default function App() {
       {expenseGroups.length>0&&<label className="sw-field">Group<select value={dashboardGroupFilter} onChange={e=>{setDashboardGroupFilter(e.target.value);setDashboardSelectedMonth(null);}}><option value="all">All transactions</option>{expenseGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
       <div className="sw-dialog-actions"><button type="button" className="sw-btn-2" disabled={!dashboardFilterCount} onClick={()=>{setDashboardCategory('all');setDashboardGroupFilter('all');setDashboardSelectedMonth(null);}}>Clear</button><button type="button" className="sw-btn" onClick={()=>setDashboardFilterOpen(false)}>Show results</button></div>
     </Dialog>}
+    {splitDraft&&<SplitDialog draft={splitDraft} data={data} save={save} money={money} categoryOptions={categoryOptions} subcategoryOptions={subcategoryOptions} Dialog={Dialog} onClose={()=>setSplitDraft(null)}/>}
+    {settleDraft&&<SettleDialog person={settleDraft.person} balance={settleDraft.balance} suggestion={settleDraft.suggestion} data={data} save={save} money={money} Dialog={Dialog} onClose={()=>setSettleDraft(null)}/>}
     {showForm&&<Dialog title="Add transaction" onClose={()=>setShowForm(false)}>
       <form className="sw-form-grid" onSubmit={addTransaction}>
         <div className="sw-type-toggle is-wide" role="group" aria-label="Transaction type"><button type="button" className={form.type==='expense'?'is-on':''} aria-pressed={form.type==='expense'} onClick={()=>setForm({...form,type:'expense'})}>Spent</button><button type="button" className={form.type==='income'?'is-on':''} aria-pressed={form.type==='income'} onClick={()=>setForm({...form,type:'income'})}>Received</button></div>

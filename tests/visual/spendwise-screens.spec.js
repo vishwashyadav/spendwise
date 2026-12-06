@@ -13,7 +13,7 @@ test.beforeEach(async ({page})=>{
 });
 
 // [sidebar label, page heading, screenshot name]
-const screens=[['Overview','Overview','dashboard'],['Transactions','Transactions','transactions'],['Groups','Groups','groups'],['Advances','Advances','advances'],['Needs review','Needs review','mapping'],['Ask AI','Ask AI','agent'],['Import CSV','Import CSV','import'],['Categories & rules','Categories & rules','categories']];
+const screens=[['Overview','Overview','dashboard'],['Transactions','Transactions','transactions'],['Splits','Splits','groups'],['Advances','Advances','advances'],['Needs review','Needs review','mapping'],['Ask AI','Ask AI','agent'],['Import CSV','Import CSV','import'],['Categories & rules','Categories & rules','categories']];
 
 test('capture every desktop screen with dummy data',async ({page})=>{
   await page.setViewportSize({width:1440,height:1000});
@@ -29,7 +29,7 @@ test('capture every mobile screen and check horizontal overflow',async ({page})=
   await page.setViewportSize({width:390,height:844});
   const nav=page.locator('.sw-bottom-nav');
   for(const [nav_,heading,name] of screens){
-    const tab={dashboard:'Home',transactions:'Activity',groups:'Groups'}[name];
+    const tab={dashboard:'Home',transactions:'Activity',groups:'Splits'}[name];
     if(tab)await nav.getByRole('button',{name:tab}).click();
     else{await nav.getByRole('button',{name:'More'}).click();await page.locator('.sw-more-sheet').getByRole('button',{name:new RegExp('^'+nav_.replace('&','\\&'))}).click();}
     await expect(page.getByRole('heading',{name:heading,level:1})).toBeVisible();
@@ -69,7 +69,7 @@ test('transaction filters and table columns are interactive',async ({page})=>{
 
 test('mobile bottom navigation leaves the final page content reachable',async ({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.locator('.sw-bottom-nav').getByRole('button',{name:'Groups'}).click();
+  await page.locator('.sw-bottom-nav').getByRole('button',{name:'Splits'}).click();
   const footer=page.locator('.sw-footer');
   await footer.scrollIntoViewIfNeeded();
   const geometry=await page.evaluate(()=>{const f=document.querySelector('.sw-footer').getBoundingClientRect();const n=document.querySelector('.sw-bottom-nav').getBoundingClientRect();return {footerBottom:f.bottom,navTop:n.top};});

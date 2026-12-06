@@ -351,3 +351,30 @@ test('a rule with an amount range and subcategory applies only inside the range'
   await page.getByRole('button', { name: 'Save rule' }).click();
   await expect(page.getByText('The minimum amount must be less than or equal to the maximum.')).toBeVisible();
 });
+
+test('split a payment with a person, then settle up from a matched transaction', async ({ page }) => {
+  // Merchant 10 is an expense of ₹1,000; add a matching income from "Brother".
+  await page.evaluate(() => {});
+  const row = page.locator('.sw-list .sw-row').filter({ hasText: 'Demo transaction 10' }).first();
+  await page.getByRole('searchbox', { name: 'Search transactions' }).fill('Demo transaction 10');
+  await row.getByRole('button', { name: /^Actions for/ }).click();
+  await page.getByRole('menuitem', { name: 'Split…' }).click();
+  await page.getByLabel('New person’s name').fill('Brother');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('.sw-split-summary')).toContainText('Brother owes you ₹500');
+  await page.getByRole('button', { name: 'Save split' }).click();
+  await expect(row.locator('.sw-col-amt')).toContainText('₹500');
+  await expect(row.locator('.sw-col-amt')).toContainText('of ₹1,000');
+  await expect(row).toContainText('Split with Brother');
+
+  await go(page, 'Splits');
+  await expect(page.locator('.sw-ledger-bal')).toContainText('₹500');
+  await page.getByRole('button', { name: 'Settle up' }).first().click();
+  await page.getByRole('button', { name: 'Record settlement' }).click();
+  await expect(page.locator('.sw-ledger-bal')).toContainText('All settled');
+
+  const persisted = await page.evaluate(async () => (await fetch('/api/data')).json());
+  expect(persisted.data.people.map(p => p.name)).toEqual(['Brother']);
+  expect(persisted.data.splits[0].shares.map(s => s.amount)).toEqual([500, 500]);
+  expect(persisted.data.settlements[0]).toMatchObject({ amount: 500, direction: 'in' });
+});
