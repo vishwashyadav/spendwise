@@ -144,7 +144,7 @@ function BarRow({category,label,value,percent,width}){
 }
 const dayLabel=date=>date==='Unknown'?'Date unavailable':new Date(date+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
 const shortDate=date=>date?new Date(date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'';
-function familyMemberAllocation(transaction, memberId) { const ids=Array.isArray(transaction?.familyMemberIds)?transaction.familyMemberIds:[]; if(!ids.length)return Number(transaction?.amount)||0; if(!ids.includes(memberId))return 0; const cents=Math.round((Number(transaction.amount)||0)*100),base=Math.floor(cents/ids.length),remainder=cents%ids.length; return (base+(ids.indexOf(memberId)<remainder?1:0))/100; }
+function familyMemberAllocation(transaction, memberId) { const ids=Array.isArray(transaction?.familyMemberIds)?transaction.familyMemberIds:[]; if(!ids.length||!ids.includes(memberId))return 0; const cents=Math.round((Number(transaction.amount)||0)*100),base=Math.floor(cents/ids.length),remainder=cents%ids.length; return (base+(ids.indexOf(memberId)<remainder?1:0))/100; }
 
 export default function App() {
   const [user,setUser] = useState(null);
@@ -808,7 +808,7 @@ export default function App() {
       if(t.type==='income')bucket.income+=Number(t.amount)||0;else bucket.expenses+=Number(t.amount)||0;
       if(t.type!=='income'){const category=t.category||'Other';const group=byCategory[category]||(byCategory[category]={amount:0,count:0});group.amount+=Number(t.amount)||0;group.count++;}
     }
-    const familyMemberExpenses=familyMembers.map(member=>({memberId:member.id,name:member.name,allocatedAmount:Math.round(expenseRows.reduce((sum,t)=>sum+familyMemberAllocation(t,member.id),0)),transactionCount:expenseRows.filter(t=>(t.familyMemberIds||[]).includes(member.id)).length})).filter(member=>member.allocatedAmount>0);
+    const familyMemberExpenses=familyMembers.map(member=>({memberId:member.id,name:member.name,allocatedAmount:Math.round(expenseRows.reduce((sum,t)=>sum+familyMemberAllocation(t,member.id),0)*100)/100,transactionCount:expenseRows.filter(t=>(t.familyMemberIds||[]).includes(member.id)).length})).filter(member=>member.allocatedAmount>0);
     const report={currency:'INR',familyMemberExpenses,period:{from:dateFrom||null,to:dateTo||null,month:month==='all'?'All selected months':month},totals:{expenses:expenseRows.reduce((sum,t)=>sum+(Number(t.amount)||0),0),income:incomeRows.reduce((sum,t)=>sum+(Number(t.amount)||0),0),expenseCount:expenseRows.length,incomeCount:incomeRows.length,transactionCount:filtered.length},monthly:Object.entries(byMonth).map(([period,v])=>({period,...Object.fromEntries(Object.entries(v).map(([k,n])=>[k,Math.round(n)]))})).slice(-18),categories:Object.entries(byCategory).map(([category,v])=>({category,amount:Math.round(v.amount),count:v.count})).sort((x,y)=>y.amount-x.amount).slice(0,15),expenseGroups:expenseGroups.map(g=>{const members=filtered.filter(t=>(g.transactionIds||[]).includes(t.id));const paid=members.filter(t=>t.type!=='income').reduce((n,t)=>n+(Number(t.amount)||0),0);const received=members.filter(t=>t.type==='income').reduce((n,t)=>n+(Number(t.amount)||0),0);return {name:g.name,category:g.category,paid:Math.round(paid),received:Math.round(received),net:Math.round(paid-received),transactionCount:members.length};}).filter(g=>g.transactionCount>0)};
     try{const response=await fetch('/api/insights',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({report,question:question.trim()})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Could not generate insights. Please try again.');setInsightResult(result.insight||'No insight was returned.');}
     catch(error){setInsightError(error.message||'Something went wrong while generating insights.');}
@@ -872,7 +872,7 @@ export default function App() {
   ];
   const utilityItems=[['import','Import CSV',Upload],['categories','Categories & rules',Tags],['family','Family members',Users]];
   const navButton=([key,label,Icon,count])=>key==='LABEL'?<span className="sw-nav-label" key={label}>{label}</span>:<button type="button" key={key} aria-current={screen===key?'page':undefined} className={'sw-nav-link'+(screen===key?' is-active':'')} onClick={()=>navigate(key)}><Icon size={17}/>{label}{count?<span className="sw-count">{count}</span>:null}</button>;
-  const openAddTransaction=()=>{setForm(f=>({...f,date:localDate(),description:'',payee:'',amount:''}));setShowForm(true);setNavOpen(false);};
+  const openAddTransaction=()=>{setForm(f=>({...f,date:localDate(),description:'',payee:'',amount:'',familyMemberIds:[]}));setShowForm(true);setNavOpen(false);};
 
   const personName=id=>id===ME?'You':((data.people||[]).find(p=>p.id===id)?.name||'Someone');
   function renderTxRow(t,{selectable=false}={}){
@@ -883,7 +883,8 @@ export default function App() {
     const full=Number(t.fullAmount??t.amount)||0;
     const shown=split&&!t.virtual&&Number(split.total)>0?Math.round(shareOf(split,ME)*(full/Number(split.total))*100)/100:Number(t.amount)||0;
     const splitWith=split?(split.shares||[]).filter(x=>x.personId!==ME).map(x=>personName(x.personId)).join(', '):'';
-    const meta=[t.payee&&t.payee!==t.description?t.payee:null,t.subcategory,groupNameByTransaction.get(t.id)].filter(Boolean).join(' · ');
+    const familyTags=(t.familyMemberIds||[]).map(id=>familyMembers.find(member=>member.id===id)?.name).filter(Boolean).join(', ');
+    const meta=[t.payee&&t.payee!==t.description?t.payee:null,t.subcategory,groupNameByTransaction.get(t.id),familyTags?`For ${familyTags}`:null].filter(Boolean).join(' · ');
     const tag=t.virtual?<span className="sw-tag"><Users size={11}/>Paid by {personName(split?.paidBy)} · your share</span>:split?<span className="sw-tag"><Users size={11}/>Split with {splitWith}</span>:settlement?<span className="sw-tag is-pos"><Check size={11}/>Settlement · {personName(settlement.personId)}</span>:null;
     return <div className={'sw-row'+(selected?' is-selected':'')} key={t.id}>
       {selectable&&<input type="checkbox" className="sw-col-check" aria-label={'Select '+(t.description||'transaction')} checked={selected} onChange={()=>toggleTransactionSelection(t.id)}/>}
