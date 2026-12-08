@@ -139,9 +139,9 @@ function Dialog({title,subtitle,onClose,children,small=false,labelId}){
     </div>
   </div>;
 }
-function BarRow({category,label,value,percent,width}){
+function BarRow({category,label,value,percent,width,change}){
   const meta=categoryMeta(category);
-  return <div className="sw-bar-row"><CategoryIcon category={category} size={32}/><div className="sw-bar-body"><div className="sw-bar-top"><span>{label||category}</span><span><b>{money(value)}</b>{percent!==undefined&&<small> · {Math.round(percent)}%</small>}</span></div><div className="sw-track"><i style={{width:`${Math.max(2,Math.min(100,width??percent??0))}%`,background:meta.fg,opacity:.75}}/></div></div></div>;
+  return <div className="sw-bar-row"><CategoryIcon category={category} size={32}/><div className="sw-bar-body"><div className="sw-bar-top"><span>{label||category}</span><span><b>{money(value)}</b>{change!==undefined&&<small style={{marginLeft:7,color:change===null?'var(--muted)':change>0?'var(--neg)':change<0?'var(--pos)':'var(--muted)'}}>{change===null?'No prior data':`${change>0?'+':''}${change.toFixed(1)}% vs prior period`}</small>}{percent!==undefined&&<small> · {Math.round(percent)}% of total</small>}</span></div><div className="sw-track"><i style={{width:`${Math.max(2,Math.min(100,width??percent??0))}%`,background:meta.fg,opacity:.75}}/></div></div></div>;
 }
 const dayLabel=date=>date==='Unknown'?'Date unavailable':new Date(date+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
 const shortDate=date=>date?new Date(date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'';
@@ -757,6 +757,17 @@ export default function App() {
     const cutoffKey=`${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,'0')}`;
     return dashboardBase.filter(t=>String(t.date||t.transactionDate||'').slice(0,7)>=cutoffKey);
   },[dashboardBase,dashboardPeriod,dashboardFamilyMemberFilter]);
+  const dashboardPreviousPeriod=useMemo(()=>{
+    if(dashboardPeriod==='all')return [];
+    const months=Math.max(1,Number(dashboardPeriod)||6);
+    const currentStart=new Date();currentStart.setDate(1);currentStart.setMonth(currentStart.getMonth()-(months-1));
+    const previousStart=new Date(currentStart);previousStart.setMonth(previousStart.getMonth()-months);
+    const startKey=`${previousStart.getFullYear()}-${String(previousStart.getMonth()+1).padStart(2,'0')}`;
+    const endKey=`${currentStart.getFullYear()}-${String(currentStart.getMonth()+1).padStart(2,'0')}`;
+    return dashboardBase.filter(t=>{const key=String(t.date||t.transactionDate||'').slice(0,7);return key>=startKey&&key<endKey;});
+  },[dashboardBase,dashboardPeriod]);
+  const dashboardPreviousExpenses=useMemo(()=>dashboardPreviousPeriod.filter(t=>t.type!=='income'),[dashboardPreviousPeriod]);
+  const percentageChange=(current,previous)=>previous>0?((current-previous)/previous)*100:null;
   const dashboardExpenses=useMemo(()=>dashboardPeriodFiltered.filter(t=>t.type!=='income'),[dashboardPeriodFiltered]);
   const dashboardIncome=useMemo(()=>dashboardPeriodFiltered.filter(t=>t.type==='income'),[dashboardPeriodFiltered]);
   const dashboardSpent=dashboardExpenses.reduce((sum,t)=>sum+(dashboardFamilyMemberFilter==='all'?(Number(t.amount)||0):familyMemberAllocation(t,dashboardFamilyMemberFilter)),0);
@@ -844,7 +855,7 @@ export default function App() {
   const groupNameByTransaction=useMemo(()=>{const map=new Map();expenseGroups.forEach(g=>(g.transactionIds||[]).forEach(id=>map.set(id,g.name)));return map;},[expenseGroups]);
   const categoryStats=useMemo(()=>{const stats={};data.transactions.forEach(t=>{const c=t.category||'Other';const s=stats[c]||(stats[c]={count:0,spent:0});s.count++;if(t.type!=='income')s.spent+=Number(t.amount)||0;});return stats;},[data.transactions]);
   const quickCategories=useMemo(()=>Object.entries(categoryStats).filter(([c])=>c!=='Other'&&categoryOptions.includes(c)).sort((a,b)=>b[1].count-a[1].count).slice(0,4).map(([c])=>c),[categoryStats,categoryOptions]);
-  const dashboardTopCategories=useMemo(()=>{const totals={};dashboardExpenses.forEach(t=>{const name=dashboardCategory!=='all'?(String(t.subcategory||'').trim()||'Unspecified'):(t.category||'Other');totals[name]=(totals[name]||0)+(dashboardFamilyMemberFilter==='all'?(Number(t.amount)||0):familyMemberAllocation(t,dashboardFamilyMemberFilter));});return Object.entries(totals).map(([name,value])=>({name,value,percent:dashboardSpent?value/dashboardSpent*100:0})).sort((a,b)=>b.value-a.value).slice(0,5);},[dashboardExpenses,dashboardSpent,dashboardCategory]);
+  const dashboardTopCategories=useMemo(()=>{const totals={},previous={};const amountFor=t=>dashboardFamilyMemberFilter==='all'?(Number(t.amount)||0):familyMemberAllocation(t,dashboardFamilyMemberFilter);for(const t of dashboardExpenses){const name=dashboardCategory!=='all'?(String(t.subcategory||'').trim()||'Unspecified'):(t.category||'Other');totals[name]=(totals[name]||0)+amountFor(t);}for(const t of dashboardPreviousExpenses){const name=dashboardCategory!=='all'?(String(t.subcategory||'').trim()||'Unspecified'):(t.category||'Other');previous[name]=(previous[name]||0)+amountFor(t);}return Object.entries(totals).map(([name,value])=>({name,value,percent:dashboardSpent?value/dashboardSpent*100:0,change:percentageChange(value,previous[name]||0)})).sort((a,b)=>b.value-a.value).slice(0,5);},[dashboardExpenses,dashboardPreviousExpenses,dashboardSpent,dashboardCategory,dashboardFamilyMemberFilter]);
   const dashboardRecent=useMemo(()=>[...dashboardPeriodFiltered].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,6),[dashboardPeriodFiltered]);
   const monthlyBars=useMemo(()=>{
     const count=dashboardPeriod==='all'||Number(dashboardPeriod)>=12?12:Math.max(6,Number(dashboardPeriod)||6);
@@ -852,6 +863,7 @@ export default function App() {
     const index=new Map(months.map(m=>[m.key,m]));
     dashboardPeriodFiltered.forEach(t=>{if(t.type==='income')return;const m=index.get(String(t.date||t.transactionDate||'').slice(0,7));if(!m)return;const amount=dashboardFamilyMemberFilter==='all'?(Number(t.amount)||0):familyMemberAllocation(t,dashboardFamilyMemberFilter);m.total+=amount;const c=dashboardCategory!=='all'?(String(t.subcategory||'').trim()||'Unspecified'):(t.category||'Other');m.byCategory[c]=(m.byCategory[c]||0)+amount;});
     const max=Math.max(1,...months.map(m=>m.total));
+    months.forEach((month,index)=>{month.change=index>0?percentageChange(month.total,months[index-1].total):null;});
     const highest=months.reduce((best,m)=>m.total>(best?.total||0)?m:best,null);
     return {months,max,highest};
   },[dashboardBase,dashboardPeriod]);
@@ -958,13 +970,13 @@ export default function App() {
           <div className="sw-grid-2">
             <section className="sw-card sw-card-pad is-main">
               <div className="sw-card-head"><h2>Monthly spending</h2><span className="muted">{monthlyBars.highest?`${monthlyBars.highest.label} was the highest`:'No spending yet'}</span></div>
-              <div className="sw-bars" role="group" aria-label="Monthly spending">{monthlyBars.months.map((m,i)=>{const on=dashboardSelectedMonth?m.key===dashboardSelectedMonth:i===monthlyBars.months.length-1;return <button type="button" key={m.key} className={'sw-bar-col'+(on?' is-on':'')} aria-label={`${m.long}: ${money(m.total)}`} aria-pressed={m.key===dashboardSelectedMonth} onClick={()=>setDashboardSelectedMonth(k=>k===m.key?null:m.key)}>{on&&m.total>0&&<em>{m.total>=1000?'₹'+(m.total/1000).toFixed(1)+'K':money(m.total)}</em>}<i style={{height:`${(m.total/monthlyBars.max)*86}%`}}/></button>;})}</div>
+              <div className="sw-bars" role="group" aria-label="Monthly spending">{monthlyBars.months.map((m,i)=>{const on=dashboardSelectedMonth?m.key===dashboardSelectedMonth:i===monthlyBars.months.length-1;return <button type="button" key={m.key} className={'sw-bar-col'+(on?' is-on':'')} aria-label={`${m.long}: ${money(m.total)}`} aria-pressed={m.key===dashboardSelectedMonth} onClick={()=>setDashboardSelectedMonth(k=>k===m.key?null:m.key)}>{m.total>0&&<em title={`${money(m.total)} · ${m.change===null?'No prior month data':`${m.change>0?'+':''}${m.change.toFixed(1)}% vs previous month`}`}>{m.total>=1000?'₹'+(m.total/1000).toFixed(1)+'K':money(m.total)}{m.change!==null&&<small style={{display:'block',fontSize:9,color:m.change>0?'var(--neg)':m.change<0?'var(--pos)':'var(--muted)'}}>{m.change>0?'+':''}{m.change.toFixed(0)}%</small>}</em>}<i style={{height:`${(m.total/monthlyBars.max)*86}%`}}/></button>;})}</div>
               <div className="sw-bar-labels" aria-hidden="true">{monthlyBars.months.map(m=><span key={m.key}>{m.label}</span>)}</div>
               <p className="sw-chart-note">{selectedBar?<><b>{selectedBar.long}:</b> {money(selectedBar.total)}{Object.entries(selectedBar.byCategory).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([c,v])=>` · ${c} ${money(v)}`).join('')}</>:'Tap a month to see where the money went.'}</p>
             </section>
             <section className="sw-card sw-card-pad is-side">
               <div className="sw-card-head" style={{marginBottom:0}}><h2>{dashboardCategory!=='all'?'Subcategory breakdown':'Top categories'}</h2><button type="button" className="sw-btn-ghost sw-btn-sm" onClick={()=>navigate('categories')}>See all</button></div>
-              {dashboardTopCategories.length?<div className="sw-bar-list">{dashboardTopCategories.map(c=><BarRow key={c.name} category={c.name} value={c.value} percent={c.percent} width={(c.value/dashboardTopCategories[0].value)*100}/>)}</div>:<p className="muted">Category totals appear once you add spending.</p>}
+              {dashboardTopCategories.length?<div className="sw-bar-list">{dashboardTopCategories.map(c=><BarRow key={c.name} category={c.name} value={c.value} percent={c.percent} change={c.change} width={(c.value/dashboardTopCategories[0].value)*100}/>)}</div>:<p className="muted">Category totals appear once you add spending.</p>}
             </section>
           </div>
           <div className="sw-grid-2">
