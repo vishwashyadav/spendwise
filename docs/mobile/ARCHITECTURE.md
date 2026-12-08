@@ -136,3 +136,49 @@ Cloud-to-Local export must also be supported. Switching modes must never silentl
 - Storage interfaces are agreed before implementation.
 - Capacitor and SQLite plugin choices are validated on both target platforms.
 - No production data or existing PWA behavior is changed by this architecture baseline.
+
+
+## 10. Capacitor mobile shell baseline
+
+Status: Native shell configuration committed; native platform projects are generated on a developer workstation.
+
+- Capacitor 8 is selected for the initial compatibility baseline.
+- Core, CLI, Android and iOS packages are pinned to the same compatible major/minor line using npm semver ranges.
+- App identifier: `com.spendwise.app` (confirm ownership and store availability before publication).
+- Display name: `Spendwise`.
+- Web build output: `dist`.
+- Native projects are intended to live in the repository's `android/` and `ios/` directories after `npx cap add`.
+- The existing PWA entry point and service worker remain unchanged.
+- Existing viewport configuration already includes `viewport-fit=cover`; native safe-area validation is still required on physical iOS and Android devices.
+
+### Developer setup
+
+Capacitor 8 requires a supported modern Node.js runtime (Node 22 or later). Android development requires Android Studio and an installed Android SDK. iOS development requires macOS and Xcode.
+
+After installing dependencies:
+
+```bash
+npm install
+npx cap add android
+npx cap add ios
+npm run cap:sync
+```
+
+Open native IDEs with:
+
+```bash
+npm run cap:open:android
+npm run cap:open:ios
+```
+
+The iOS platform can only be generated and built on macOS with Xcode. The Android project can be generated on supported desktop operating systems with Android Studio/SDK installed.
+
+### Mobile shell acceptance checks
+
+- [ ] `npm run build` completes without errors.
+- [ ] `npx cap doctor` reports compatible Capacitor dependencies.
+- [ ] Android project opens and launches on an emulator.
+- [ ] iOS project opens and launches on an iOS simulator.
+- [ ] Login, CSV import, charts, file selection and navigation work inside the native WebView.
+- [ ] Safe-area insets, keyboard behavior, back navigation and app resume are validated.
+- [ ] No storage-mode selector is exposed until Local SQLite is implemented and tested.
