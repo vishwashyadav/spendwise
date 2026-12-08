@@ -7,3 +7,10 @@ test-results/
 playwright-report/
 .wrangler/
 package-lock.json
+
+# Capacitor native build output
+android/.gradle/
+android/build/
+android/app/build/
+ios/Pods/
+ios/build/
