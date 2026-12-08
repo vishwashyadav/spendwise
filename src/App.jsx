@@ -11,6 +11,7 @@ import { SplitDialog, SettleDialog, SplitsPeople } from './ui/Splits.jsx';
 import AuthScreen from './ui/AuthScreen.jsx';
 import AccountPage from './ui/AccountPage.jsx';
 import EventsPage from './ui/Events.jsx';
+import { createCloudStorage } from './lib/storage.js';
 
 const CATEGORIES = ['Food & Dining','Groceries','Transport','Shopping','Bills & Utilities','Entertainment','Health','Travel','Education','Rent','Family & Personal','EMI & Loans','Gifts & Donations','Investments','Cash Withdrawal','Home','Other'];
 const COLORS = ['#7666e8','#19a78b','#f59e0b','#e76f51','#4c91d8','#b56bd6','#d65d87','#84934b','#5e718b','#c18a52','#929292'];
@@ -21,37 +22,8 @@ const initial = { transactions: [], rules: {}, schemaVersion: 1 };
 const APP_VERSION = '0.3.0';
 const BUILD_ID = 'multi-user-d1';
 const COLLECTIONS = ['transactions','categoryMappings','expenseGroups','assetAdvances','people','splits','settlements'];
+const cloudStorage = createCloudStorage();
 const metaOf = d => Object.fromEntries(Object.entries(d || {}).filter(([k]) => !COLLECTIONS.includes(k)));
-// Work out what changed between the last saved snapshot and the next one, so a
-// save only sends the changed rows (keeps the server inside its CPU budget).
-function diffData(prev, next) {
-  const upsert = {}, remove = {};
-  let count = 0;
-  for (const key of COLLECTIONS) {
-    const before = new Map((prev[key] || []).map(r => [String(r.id), JSON.stringify(r)]));
-    const seen = new Set(), ups = [];
-    for (const r of next[key] || []) { const id = String(r.id); seen.add(id); if (before.get(id) !== JSON.stringify(r)) ups.push(r); }
-    const dels = [...before.keys()].filter(id => !seen.has(id));
-    if (ups.length) upsert[key] = ups;
-    if (dels.length) remove[key] = dels;
-    count += ups.length + dels.length;
-  }
-  const meta = JSON.stringify(metaOf(prev)) === JSON.stringify(metaOf(next)) ? undefined : metaOf(next);
-  return { upsert, delete: remove, meta, empty: !count && meta === undefined };
-}
-function chunkChanges(diff, size = 1500) {
-  const items = [];
-  for (const [key, list] of Object.entries(diff.upsert)) list.forEach(r => items.push(['upsert', key, r]));
-  for (const [key, list] of Object.entries(diff.delete)) list.forEach(id => items.push(['delete', key, id]));
-  const chunks = [];
-  for (let i = 0; i < Math.max(items.length, 1); i += size) {
-    const body = { upsert: {}, delete: {} };
-    if (i === 0 && diff.meta !== undefined) body.meta = diff.meta;
-    for (const [kind, key, value] of items.slice(i, i + size)) (body[kind][key] ||= []).push(value);
-    chunks.push(body);
-  }
-  return chunks;
-}
 const ensureIds = d => ({ ...d, ...Object.fromEntries(COLLECTIONS.map(k => [k, (Array.isArray(d[k]) ? d[k] : []).map(r => r && (r.id === undefined || r.id === null || r.id === '') ? { ...r, id: crypto.randomUUID() } : r)])) });
 function extractCounterparty(description) {
   const text=String(description||'').trim();
@@ -269,7 +241,7 @@ export default function App() {
       // /api/data already validates the session and returns the user, so a
       // separate /api/me request only adds another sequential network round trip.
       const requestStarted=performance.now();
-      const res = await fetch('/api/data',{cache:'no-store'});
+      const res = await cloudStorage.load();
       const responseReceived=performance.now();
       if (res.status===401) {
         const body=await res.json().catch(()=>({}));
@@ -314,24 +286,15 @@ export default function App() {
     next=ensureIds(next);
     setData(next); try{localStorage.setItem('spendwise-cache',JSON.stringify(next));}catch{}
     setSyncing(true); setError('');
-    const fail=async res=>{ if(res.status===401){setUser(null);setAuthChecked(true);throw new Error('Your session expired. Sign in again.');} const j=await res.json().catch(()=>({})); throw new Error(j.error||'Could not save your changes.'); };
     try {
-      if(lastSaved.current){
-        const diff=diffData(lastSaved.current,next);
-        if(!diff.empty){
-          for(const body of chunkChanges(diff)){
-            const res=await fetch('/api/data',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-            if(!res.ok)await fail(res);
-          }
-        }
-      } else {
-        const res=await fetch('/api/data',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});
-        if(!res.ok)await fail(res);
-      }
+      await cloudStorage.save(next,lastSaved.current);
       lastSaved.current=next;
       return true;
-    } catch(e) { setError(e.message); return false; }
-    finally { setSyncing(false); }
+    } catch(e) {
+      if(e.status===401){setUser(null);setAuthChecked(true);}
+      setError(e.message);
+      return false;
+    } finally { setSyncing(false); }
   }
   // One-time migration: copy the old GitHub data file into this account.
   // Only rows missing from Spendwise are added, so re-running never undoes later edits
