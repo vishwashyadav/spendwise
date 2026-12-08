@@ -171,6 +171,7 @@ export default function App() {
   const currentMonthLabel=monthKey(localDate());
   const [month,setMonth] = useState(()=>savedFilterPreferences.month&&savedFilterPreferences.month!==currentMonthLabel?savedFilterPreferences.month:'all');
   const [categoryFilter,setCategoryFilter] = useState(()=>savedFilterPreferences.categoryFilter??'all');
+  const [subcategoryFilter,setSubcategoryFilter] = useState(()=>savedFilterPreferences.subcategoryFilter??'all');
   const [typeFilter,setTypeFilter] = useState(()=>savedFilterPreferences.typeFilter??'all');
   const [dateFrom,setDateFrom] = useState(()=>savedFilterPreferences.dateFrom??'');
   const [dateTo,setDateTo] = useState(()=>savedFilterPreferences.dateTo??'');
@@ -221,6 +222,7 @@ export default function App() {
   const [otherMappingSearch,setOtherMappingSearch] = useState('');
   const [savedMappingSearch,setSavedMappingSearch] = useState('');
   const [savedMappingCategory,setSavedMappingCategory] = useState('All');
+  const [savedMappingSubcategory,setSavedMappingSubcategory] = useState('All');
   const [form,setForm] = useState({date:localDate(),description:'',payee:'',category:'Other',subcategory:'',amount:'',type:'expense',familyMemberIds:[]});
   const [mapping,setMapping] = useState(EMPTY_RULE);
   const [editingMappingId,setEditingMappingId] = useState(null);
@@ -234,6 +236,7 @@ export default function App() {
   const [familyMemberDraft,setFamilyMemberDraft]=useState('');
   const familyMembers=Array.isArray(data.familyMembers)?data.familyMembers:[];
   const [dashboardCategory,setDashboardCategory] = useState('all');
+  const [dashboardSubcategory,setDashboardSubcategory] = useState('all');
   const [dashboardMonthFilter,setDashboardMonthFilter] = useState('all');
   const [dashboardTextFilter,setDashboardTextFilter] = useState('');
   const [dashboardFilterOpen,setDashboardFilterOpen] = useState(false);
@@ -258,6 +261,7 @@ export default function App() {
   const [otherSubcategoryChoices,setOtherSubcategoryChoices] = useState({});
   const categoryOptions=data.categories?.length?data.categories:CATEGORIES;
   const subcategoryOptions=(category)=>data.subcategories?.[category]||[];
+  const subcategoryFilterOptions=(category)=>category==='all'?[...new Set(Object.values(data.subcategories||{}).flat())].sort((a,b)=>a.localeCompare(b)):subcategoryOptions(category);
 
   async function refresh() {
     setSyncing(true); setError('');
@@ -579,6 +583,7 @@ export default function App() {
   const filtered=useMemo(()=>{
     const rows=data.transactions.filter(t=>(month==='all'||monthKey(t.date)===month)
       &&(categoryFilter==='all'||t.category===categoryFilter)
+      &&(subcategoryFilter==='all'||String(t.subcategory||'')===subcategoryFilter)
       &&(typeFilter==='all'||(typeFilter==='expense'?t.type!=='income':t.type==='income'))
       &&(!dateFrom||t.date>=dateFrom)&&(!dateTo||t.date<=dateTo)
       &&(minAmount===''||Number(t.amount)>=Number(minAmount))
@@ -591,10 +596,10 @@ export default function App() {
       const result=av>bv?1:av<bv?-1:0;
       return sortDirection==='asc'?result:-result;
     });
-  },[data.transactions,month,categoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,query,sortBy,sortDirection]);
-  useEffect(()=>{setTransactionPage(1);},[query,month,categoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,sortBy,sortDirection]);
+  },[data.transactions,month,categoryFilter,subcategoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,query,sortBy,sortDirection]);
+  useEffect(()=>{setTransactionPage(1);},[query,month,categoryFilter,subcategoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,sortBy,sortDirection]);
   useEffect(()=>{setTransactionPage(page=>Math.min(page,Math.max(1,Math.ceil(filtered.length/20))));},[filtered.length]);
-  useEffect(()=>{try{localStorage.setItem(transactionFilterPreferenceKey,JSON.stringify({month,categoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,sortBy,sortDirection}));}catch{}},[month,categoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,sortBy,sortDirection]);
+  useEffect(()=>{try{localStorage.setItem(transactionFilterPreferenceKey,JSON.stringify({month,categoryFilter,subcategoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,sortBy,sortDirection}));}catch{}},[month,categoryFilter,subcategoryFilter,typeFilter,dateFrom,dateTo,minAmount,maxAmount,sortBy,sortDirection]);
   // Split payments count only your share; money moved to settle up is neither spending nor income.
   const effectiveTx=useMemo(()=>effectiveTransactions(data.transactions,data.splits,data.settlements),[data.transactions,data.splits,data.settlements]);
   const effectiveById=useMemo(()=>new Map(effectiveTx.map(t=>[t.id,t])),[effectiveTx]);
@@ -711,7 +716,7 @@ export default function App() {
   }
   function changeSort(field){if(sortBy===field)setSortDirection(d=>d==='asc'?'desc':'asc');else{setSortBy(field);setSortDirection(field==='date'||field==='amount'?'desc':'asc');}}
   function sortLabel(field,label){return <button type="button" className="sort-header" onClick={()=>changeSort(field)}>{label}<span>{sortBy===field?(sortDirection==='asc'?'↑':'↓'):'↕'}</span></button>;}
-  function clearTransactionFilters(){setQuery('');setMonth('all');setCategoryFilter('all');setTypeFilter('all');setDateFrom('');setDateTo('');setMinAmount('');setMaxAmount('');}
+  function clearTransactionFilters(){setQuery('');setMonth('all');setCategoryFilter('all');setSubcategoryFilter('all');setTypeFilter('all');setDateFrom('');setDateTo('');setMinAmount('');setMaxAmount('');}
   // Keep derived collections referentially stable. This prevents chart/category
   // calculations from repeating on unrelated UI state changes (dialogs, menus, etc.).
   const expenses=useMemo(()=>filtered.filter(t=>t.type!=='income'),[filtered]);
@@ -738,12 +743,13 @@ export default function App() {
       const date=String(t.date||t.transactionDate||'');
       const haystack=[t.description,t.payee,t.category,t.subcategory].filter(Boolean).join(' ').toLocaleLowerCase();
       return (dashboardCategory==='all'||category===dashboardCategory)
+        &&(dashboardSubcategory==='all'||String(t.subcategory||'')===dashboardSubcategory)
         &&(dashboardFamilyMemberFilter==='all'||(t.familyMemberIds||[]).includes(dashboardFamilyMemberFilter))
         &&(!selectedIds||selectedIds.has(t.id))
         &&(dashboardMonthFilter==='all'||date.slice(0,7)===dashboardMonthFilter)
         &&(!search||haystack.includes(search));
     });
-  },[effectiveTx,dashboardCategory,dashboardFamilyMemberFilter,dashboardGroupFilter,dashboardMonthFilter,dashboardTextFilter,expenseGroups]);
+  },[effectiveTx,dashboardCategory,dashboardSubcategory,dashboardFamilyMemberFilter,dashboardGroupFilter,dashboardMonthFilter,dashboardTextFilter,expenseGroups]);
   const dashboardPeriodFiltered=useMemo(()=>{
     if(dashboardPeriod==='all')return dashboardBase;
     const months=Math.max(1,Number(dashboardPeriod)||6);
@@ -853,9 +859,9 @@ export default function App() {
   const groupSummary=useMemo(()=>expenseGroups.map(g=>groupTotals(g)).reduce((a,t)=>({paid:a.paid+t.paid,received:a.received+t.received,collectible:a.collectible+t.collectible,payable:a.payable+t.payable}),{paid:0,received:0,collectible:0,payable:0}),[expenseGroups,data.transactions]);
   const dashboardGroupName=dashboardGroupFilter==='all'?'':(expenseGroups.find(g=>g.id===dashboardGroupFilter)?.name||'');
   const dashboardMonthLabel=dashboardMonthFilter==='all'?'':new Date(`${dashboardMonthFilter}-01T00:00:00`).toLocaleDateString('en-IN',{month:'short',year:'numeric'});
-  const dashboardFilterCount=(dashboardCategory!=='all'?1:0)+(dashboardFamilyMemberFilter!=='all'?1:0)+(dashboardGroupName?1:0)+(dashboardMonthFilter!=='all'?1:0)+(dashboardTextFilter.trim()?1:0);
+  const dashboardFilterCount=(dashboardCategory!=='all'?1:0)+(dashboardSubcategory!=='all'?1:0)+(dashboardFamilyMemberFilter!=='all'?1:0)+(dashboardGroupName?1:0)+(dashboardMonthFilter!=='all'?1:0)+(dashboardTextFilter.trim()?1:0);
   const advancedFilterCount=[dateFrom,dateTo,minAmount,maxAmount].filter(Boolean).length;
-  const activeFilterCount=[query.trim(),month!=='all',categoryFilter!=='all',typeFilter!=='all'].filter(Boolean).length+advancedFilterCount;
+  const activeFilterCount=[query.trim(),month!=='all',categoryFilter!=='all',subcategoryFilter!=='all',typeFilter!=='all'].filter(Boolean).length+advancedFilterCount;
   const selectedTotal=selectedTransactions.reduce((n,t)=>n+(t.type==='income'?0:Number(t.amount)||0),0);
   const screen=activeScreen==='insights'?'agent':activeScreen;
   const aiEnabled=!!user?.aiEnabled;
@@ -993,7 +999,8 @@ export default function App() {
             <label className="sw-search"><Search size={16}/><input className="sw-input" type="search" aria-label="Search transactions" placeholder="Search payee, description or category" value={query} onChange={e=>setQuery(e.target.value)}/></label>
             <div className="sw-filter-chips">
               <ChipSelect label="Filter by month" value={month} onChange={setMonth} on={month!=='all'} options={[['all','All months'],...months.filter(m=>m!=='all').map(m=>[m,m])]}/>
-              <ChipSelect label="Filter by category" value={categoryFilter} onChange={setCategoryFilter} on={categoryFilter!=='all'} options={[['all','All categories'],...categoryOptions.map(c=>[c,c])]}/>
+              <ChipSelect label="Filter by category" value={categoryFilter} onChange={value=>{setCategoryFilter(value);setSubcategoryFilter('all');}} on={categoryFilter!=='all'} options={[['all','All categories'],...categoryOptions.map(c=>[c,c])]}/>
+              <ChipSelect label="Filter by subcategory" value={subcategoryFilter} onChange={setSubcategoryFilter} on={subcategoryFilter!=='all'} options={[['all','All subcategories'],...subcategoryFilterOptions(categoryFilter).map(c=>[c,c])]}/>
               <div className="sw-seg" role="group" aria-label="Transaction type">{[['all','All'],['expense','Spent'],['income','Received']].map(([v,l])=><button type="button" key={v} className={typeFilter===v?'is-on':''} aria-pressed={typeFilter===v} onClick={()=>setTypeFilter(v)}>{l}</button>)}</div>
               <button type="button" className={'sw-chip'+(advancedFilterCount?' is-on':'')} aria-expanded={showAdvancedTransactionFilters} onClick={()=>setShowAdvancedTransactionFilters(v=>!v)}><SlidersHorizontal size={14}/>More filters{advancedFilterCount?` · ${advancedFilterCount}`:''}</button>
               {activeFilterCount>0&&<button type="button" className="sw-btn-ghost sw-btn-sm" onClick={clearTransactionFilters}>Clear all</button>}
@@ -1204,7 +1211,7 @@ export default function App() {
               {categoryOptions.map(c=><div className="sw-row category-row" key={c}><CategoryIcon category={c} size={34}/><div className="sw-row-copy"><b>{c}</b>{subcategoryOptions(c).length?<div className="sw-sub-chips">{subcategoryOptions(c).map(s=><span className="sw-sub-chip" key={s}>{s}<button type="button" aria-label={'Delete subcategory '+s} onClick={()=>deleteSubcategory(c,s)}><X size={12}/></button></span>)}</div>:<span><i className="only-mobile">{(categoryStats[c]?.count||0)} transactions</i></span>}</div><span className="sw-col-amt muted is-desktop">{(categoryStats[c]?.count||0).toLocaleString('en-IN')}</span><span className="sw-col-amt sw-amount">{money(categoryStats[c]?.spent||0)}</span><button type="button" className="sw-btn-ghost sw-btn-sm" style={{color:'var(--neg)',width:72}} aria-label={'Delete category '+c} onClick={()=>{setCategoryToDelete(c);setReplacementCategory(categoryOptions.find(x=>x!==c)||'');}}>Delete</button></div>)}
             </section>
           </>}
-          {categoriesTab==='rules'&&(()=>{const mappings=data.categoryMappings||[];const counts=new Map(mappings.map(m=>[m.id,0]));let covered=0;for(const t of data.transactions){const r=ruleFor(t,mappings);if(r){covered++;counts.set(r.id,(counts.get(r.id)||0)+1);}}const visible=mappings.filter(m=>(m.matchText||'').toLowerCase().includes(savedMappingSearch.trim().toLowerCase())&&(savedMappingCategory==='All'||m.category===savedMappingCategory));return <>
+          {categoriesTab==='rules'&&(()=>{const mappings=data.categoryMappings||[];const counts=new Map(mappings.map(m=>[m.id,0]));let covered=0;for(const t of data.transactions){const r=ruleFor(t,mappings);if(r){covered++;counts.set(r.id,(counts.get(r.id)||0)+1);}}const visible=mappings.filter(m=>(m.matchText||'').toLowerCase().includes(savedMappingSearch.trim().toLowerCase())&&(savedMappingCategory==='All'||m.category===savedMappingCategory)&&(savedMappingSubcategory==='All'||(m.subcategory||'')===savedMappingSubcategory));return <>
             <section className="sw-stats"><Stat label="Saved rules" value={mappings.length}/><Stat label="Transactions matched" value={covered.toLocaleString('en-IN')}/><Stat label="Categories used" value={new Set(mappings.map(m=>m.category)).size}/></section>
             <section className="sw-card sw-card-pad" style={{display:'flex',flexDirection:'column',gap:16,...(editingMappingId?{borderColor:'var(--accent-line)'}:{})}}>
               <div><h2 style={{fontSize:16,fontWeight:600}}>{editingMappingId?'Edit rule':'Add a rule'}</h2><p className="muted" style={{fontSize:13,marginTop:4}}>When a payee or description contains this text, use this category and subcategory. Matching history is updated too.</p></div>
@@ -1220,7 +1227,7 @@ export default function App() {
               </form>
             </section>
             <section className="sw-card sw-list">
-              <div className="sw-list-head" style={{flexWrap:'wrap'}}><label className="sw-search"><Search size={16}/><input className="sw-input" type="search" aria-label="Search rules" placeholder="Search rules" value={savedMappingSearch} onChange={e=>setSavedMappingSearch(e.target.value)}/></label><ChipSelect label="Filter rules by category" value={savedMappingCategory} on={savedMappingCategory!=='All'} onChange={setSavedMappingCategory} options={[['All','All categories'],...categoryOptions.map(c=>[c,c])]}/></div>
+              <div className="sw-list-head" style={{flexWrap:'wrap'}}><label className="sw-search"><Search size={16}/><input className="sw-input" type="search" aria-label="Search rules" placeholder="Search rules" value={savedMappingSearch} onChange={e=>setSavedMappingSearch(e.target.value)}/></label><ChipSelect label="Filter rules by category" value={savedMappingCategory} on={savedMappingCategory!=='All'} onChange={value=>{setSavedMappingCategory(value);setSavedMappingSubcategory('All');}} options={[['All','All categories'],...categoryOptions.map(c=>[c,c])]}/><ChipSelect label="Filter rules by subcategory" value={savedMappingSubcategory} on={savedMappingSubcategory!=='All'} onChange={setSavedMappingSubcategory} options={ [['All','All subcategories'],...subcategoryFilterOptions(savedMappingCategory==='All'?'all':savedMappingCategory).map(c=>[c,c])] }/></div>
               {visible.map(m=><div className={'sw-rule saved-rule'+(editingMappingId===m.id?' is-editing':'')} key={m.id}>
                 <div className="sw-rule-copy"><div><span className="muted">If text has</span> <b>“{m.matchText}”</b></div><p><CategoryPill category={m.category}/>{m.subcategory&&<span>{m.subcategory}</span>}<span>{m.effectiveFrom||m.effectiveTo?`${m.effectiveFrom?shortDate(m.effectiveFrom):'Any time'} → ${m.effectiveTo?shortDate(m.effectiveTo):'ongoing'}`:'Any date'}</span>{describeAmountRange(m,money)&&<span className="sw-amount-chip">{describeAmountRange(m,money)}</span>}</p></div>
                 <span className="sw-rule-count">Applies to {counts.get(m.id)}</span>
@@ -1263,10 +1270,11 @@ export default function App() {
     {dashboardFilterOpen&&<Dialog small title="Filter overview" subtitle="Applies to the Overview only" onClose={()=>setDashboardFilterOpen(false)}>
       <label className="sw-field">Search transactions<input type="search" placeholder="Description, payee or category" value={dashboardTextFilter} onChange={e=>setDashboardTextFilter(e.target.value)}/></label>
       <label className="sw-field">Month<select value={dashboardMonthFilter} onChange={e=>{setDashboardMonthFilter(e.target.value);setDashboardSelectedMonth(null);}}><option value="all">All months</option>{dashboardMonthOptions.map(key=><option key={key} value={key}>{new Date(`${key}-01T00:00:00`).toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</option>)}</select></label>
-      <label className="sw-field">Category<select value={dashboardCategory} onChange={e=>{setDashboardCategory(e.target.value);setDashboardSelectedMonth(null);}}><option value="all">All categories</option>{categoryOptions.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
+      <label className="sw-field">Category<select value={dashboardCategory} onChange={e=>{setDashboardCategory(e.target.value);setDashboardSubcategory('all');setDashboardSelectedMonth(null);}}><option value="all">All categories</option>{categoryOptions.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
+      <label className="sw-field">Subcategory<select value={dashboardSubcategory} onChange={e=>{setDashboardSubcategory(e.target.value);setDashboardSelectedMonth(null);}}><option value="all">All subcategories</option>{subcategoryFilterOptions(dashboardCategory).map(c=><option key={c} value={c}>{c}</option>)}</select></label>
       {familyMembers.length>0&&<label className="sw-field">Family member<select value={dashboardFamilyMemberFilter} onChange={e=>{setDashboardFamilyMemberFilter(e.target.value);setDashboardSelectedMonth(null);}}><option value="all">All family members</option>{familyMembers.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}
       {expenseGroups.length>0&&<label className="sw-field">Group<select value={dashboardGroupFilter} onChange={e=>{setDashboardGroupFilter(e.target.value);setDashboardSelectedMonth(null);}}><option value="all">All transactions</option>{expenseGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
-      <div className="sw-dialog-actions"><button type="button" className="sw-btn-2" disabled={!dashboardFilterCount} onClick={()=>{setDashboardTextFilter('');setDashboardMonthFilter('all');setDashboardCategory('all');setDashboardFamilyMemberFilter('all');setDashboardGroupFilter('all');setDashboardSelectedMonth(null);}}>Clear</button><button type="button" className="sw-btn" onClick={()=>setDashboardFilterOpen(false)}>Show results</button></div>
+      <div className="sw-dialog-actions"><button type="button" className="sw-btn-2" disabled={!dashboardFilterCount} onClick={()=>{setDashboardTextFilter('');setDashboardMonthFilter('all');setDashboardCategory('all');setDashboardSubcategory('all');setDashboardFamilyMemberFilter('all');setDashboardGroupFilter('all');setDashboardSelectedMonth(null);}}>Clear</button><button type="button" className="sw-btn" onClick={()=>setDashboardFilterOpen(false)}>Show results</button></div>
     </Dialog>}
     {splitDraft&&<SplitDialog draft={splitDraft} data={data} save={save} money={money} categoryOptions={categoryOptions} subcategoryOptions={subcategoryOptions} Dialog={Dialog} onClose={()=>setSplitDraft(null)}/>}
     {settleDraft&&<SettleDialog person={settleDraft.person} balance={settleDraft.balance} suggestion={settleDraft.suggestion} data={data} save={save} money={money} Dialog={Dialog} onClose={()=>setSettleDraft(null)}/>}
